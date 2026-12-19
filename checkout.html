@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Checkout | Tima's BAKES</title>
+    <link rel="icon" href="logo.webp">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="js/app.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400..900;1,400..900&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/styles.css">
+</head>
+<body class="bg-patisserie-50 text-slate-800 antialiased">
+
+<header class="bg-white/95 backdrop-blur-md border-b border-patisserie-200 shadow-sm sticky top-0 z-30">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+        <a href="dashboard.html#menu" class="text-sm font-semibold text-slate-600 hover:text-patisserie-800 flex items-center gap-2"><i class="fa-solid fa-arrow-left"></i> <span class="hidden sm:inline">Back to menu</span></a>
+        <div id="journey"></div>
+        <div class="flex items-center gap-2 text-xs text-slate-500"><i class="fa-solid fa-lock text-green-600"></i> <span class="hidden sm:inline">Secure checkout</span></div>
+    </div>
+</header>
+
+<main class="max-w-6xl mx-auto px-4 sm:px-6 py-10">
+    <h1 class="font-serif text-3xl font-bold text-slate-900 mb-8">Checkout</h1>
+    <form id="checkout-form" class="grid lg:grid-cols-5 gap-8 items-start" novalidate>
+        <div class="lg:col-span-3 space-y-6">
+
+            <!-- 1. Contact -->
+            <section class="bg-white rounded-3xl border border-patisserie-200 p-6 sm:p-8 shadow-sm">
+                <h2 class="font-serif text-xl font-bold mb-5"><span class="inline-grid place-items-center w-7 h-7 rounded-full bg-patisserie-800 text-white text-sm mr-2">1</span>Contact details</h2>
+                <div class="grid sm:grid-cols-2 gap-4">
+                    <div><label class="block text-sm font-semibold mb-1.5" for="k-name">Full name *</label><input id="k-name" class="field" required></div>
+                    <div><label class="block text-sm font-semibold mb-1.5" for="k-phone">Phone *</label><input id="k-phone" type="tel" class="field" required></div>
+                    <div class="sm:col-span-2"><label class="block text-sm font-semibold mb-1.5" for="k-email">Email *</label><input id="k-email" type="email" class="field" required></div>
+                </div>
+            </section>
+
+            <!-- 2. Fulfilment -->
+            <section class="bg-white rounded-3xl border border-patisserie-200 p-6 sm:p-8 shadow-sm">
+                <h2 class="font-serif text-xl font-bold mb-5"><span class="inline-grid place-items-center w-7 h-7 rounded-full bg-patisserie-800 text-white text-sm mr-2">2</span>Delivery or pickup</h2>
+                <div class="grid sm:grid-cols-2 gap-3 mb-5" id="fulfil-cards">
+                    <label class="pay-card selected" data-f="delivery"><input type="radio" name="fulfil" value="delivery" class="sr-only" checked><p class="font-semibold"><i class="fa-solid fa-truck-fast text-patisserie-700 mr-2"></i>Delivery</p><p class="text-xs text-slate-500" id="fee-hint"></p></label>
+                    <label class="pay-card" data-f="pickup"><input type="radio" name="fulfil" value="pickup" class="sr-only"><p class="font-semibold"><i class="fa-solid fa-store text-patisserie-700 mr-2"></i>Store pickup</p><p class="text-xs text-slate-500" id="pickup-hint"></p></label>
+                </div>
+                <div id="addr-box" class="mb-5"><label class="block text-sm font-semibold mb-1.5" for="k-address">Delivery address *</label><input id="k-address" class="field" placeholder="Street, building / apartment, area, city"></div>
+                <div class="grid sm:grid-cols-2 gap-4">
+                    <div><label class="block text-sm font-semibold mb-1.5" for="k-date">Date needed *</label><input id="k-date" type="date" class="field" required><p class="text-xs text-slate-500 mt-1" id="date-hint"></p></div>
+                    <div><label class="block text-sm font-semibold mb-1.5" for="k-time">Time window *</label><select id="k-time" class="field" required></select></div>
+                    <div class="sm:col-span-2"><label class="block text-sm font-semibold mb-1.5" for="k-notes">Notes for the bakery (optional)</label><input id="k-notes" class="field" placeholder="Message on the cake, gate code, allergies..."></div>
+                </div>
+            </section>
+
+            <!-- 3. Payment -->
+            <section class="bg-white rounded-3xl border border-patisserie-200 p-6 sm:p-8 shadow-sm">
+                <h2 class="font-serif text-xl font-bold mb-5"><span class="inline-grid place-items-center w-7 h-7 rounded-full bg-patisserie-800 text-white text-sm mr-2">3</span>Payment method</h2>
+                <div class="grid sm:grid-cols-2 gap-3" id="pay-cards">
+                    <label class="pay-card selected" data-m="card"><input type="radio" name="pay" value="card" class="sr-only" checked><p class="font-semibold"><i class="fa-solid fa-credit-card text-patisserie-700 mr-2"></i>Card</p><p class="text-xs text-slate-500">Visa, Mastercard</p></label>
+                    <label class="pay-card" data-m="mobile"><input type="radio" name="pay" value="mobile" class="sr-only"><p class="font-semibold"><i class="fa-solid fa-mobile-screen text-patisserie-700 mr-2"></i>Mobile money</p><p class="text-xs text-slate-500">M-Pesa, Mixx by Yas, Airtel, HaloPesa</p></label>
+                    <label class="pay-card" data-m="bank"><input type="radio" name="pay" value="bank" class="sr-only"><p class="font-semibold"><i class="fa-solid fa-building-columns text-patisserie-700 mr-2"></i>Bank transfer</p><p class="text-xs text-slate-500">Pay from your bank app</p></label>
+                    <label class="pay-card" data-m="cod"><input type="radio" name="pay" value="cod" class="sr-only"><p class="font-semibold"><i class="fa-solid fa-hand-holding-dollar text-patisserie-700 mr-2"></i><span id="cod-title">Pay on delivery</span></p><p class="text-xs text-slate-500">Cash or mobile money on arrival</p></label>
+                </div>
+
+                <div class="mt-6" id="pay-panels">
+                    <div data-panel="card" class="space-y-4">
+                        <div><label class="block text-sm font-semibold mb-1.5" for="cc-name">Name on card</label><input id="cc-name" class="field" autocomplete="cc-name"></div>
+                        <div><label class="block text-sm font-semibold mb-1.5" for="cc-num">Card number</label><input id="cc-num" class="field" inputmode="numeric" autocomplete="cc-number" placeholder="4242 4242 4242 4242"></div>
+                        <div class="grid grid-cols-2 gap-4">
+                            <div><label class="block text-sm font-semibold mb-1.5" for="cc-exp">Expiry (MM/YY)</label><input id="cc-exp" class="field" inputmode="numeric" autocomplete="cc-exp" placeholder="08/29" maxlength="5"></div>
+                            <div><label class="block text-sm font-semibold mb-1.5" for="cc-cvc">CVC</label><input id="cc-cvc" class="field" inputmode="numeric" autocomplete="cc-csc" placeholder="123" maxlength="4"></div></div>
+                        <p class="text-xs text-slate-500"><i class="fa-solid fa-circle-info"></i> Demo mode: no real charge is made and card details are never saved. Use 4242 4242 4242 4242 with any future expiry.</p>
+                    </div>
+                    <div data-panel="mobile" class="space-y-4 hidden">
+                        <div><label class="block text-sm font-semibold mb-1.5" for="mm-net">Network</label><select id="mm-net" class="field"></select></div>
+                        <div><label class="block text-sm font-semibold mb-1.5" for="mm-phone">Mobile money number</label><input id="mm-phone" type="tel" class="field" placeholder="07XX XXX XXX"></div>
+                        <p class="text-xs text-slate-500"><i class="fa-solid fa-circle-info"></i> Demo mode: a payment prompt is simulated, and no real money moves.</p>
+                    </div>
+                    <div data-panel="bank" class="hidden rounded-2xl bg-patisserie-50 border border-patisserie-200 p-5 text-sm space-y-1">
+                        <p class="font-semibold text-patisserie-900">Transfer details</p>
+                        <p id="bank-details"></p>
+                        <p class="text-xs text-slate-500 pt-2">Your order reference will be shown after you place the order. Tracking starts once you confirm the transfer.</p>
+                    </div>
+                    <div data-panel="cod" class="hidden rounded-2xl bg-patisserie-50 border border-patisserie-200 p-5 text-sm"><p id="cod-text"></p></div>
+                </div>
+            </section>
+        </div>
+
+        <!-- Summary -->
+        <aside class="lg:col-span-2 lg:sticky lg:top-24">
+            <div class="bg-white rounded-3xl border border-patisserie-200 p-6 sm:p-7 shadow-sm">
+                <div class="flex items-center justify-between mb-5"><h2 class="font-serif text-xl font-bold">Order summary</h2><a href="dashboard.html#menu" class="text-xs font-semibold text-patisserie-800 hover:underline">Edit cart</a></div>
+                <div id="sum-items" class="space-y-4 max-h-72 overflow-y-auto pr-1"></div>
+                <div class="border-t border-slate-100 mt-5 pt-5 space-y-2 text-sm">
+                    <div class="flex justify-between"><span class="text-slate-600">Subtotal</span><span id="sum-sub"></span></div>
+                    <div class="flex justify-between"><span class="text-slate-600">Delivery</span><span id="sum-fee"></span></div>
+                    <div class="flex justify-between text-lg font-bold text-patisserie-900 pt-2 border-t border-slate-100"><span>Total</span><span id="sum-total"></span></div>
+                </div>
+                <button id="pay-btn" type="submit" class="mt-6 w-full bg-patisserie-800 hover:bg-patisserie-900 text-white py-4 rounded-xl font-semibold shadow-lg transition flex items-center justify-center gap-2 disabled:opacity-60"><i class="fa-solid fa-lock"></i> <span id="pay-label"></span></button>
+                <p class="text-xs text-slate-500 text-center mt-3">After payment you'll be taken straight to your order tracking.</p>
+            </div>
+        </aside>
+    </form>
+</main>
+
+<!-- Processing overlay -->
+<div id="processing" class="hidden fixed inset-0 z-50 bg-patisserie-950/70 backdrop-blur-sm items-center justify-center p-4">
+    <div class="bg-white rounded-3xl p-10 text-center max-w-sm w-full shadow-2xl">
+        <div class="w-14 h-14 mx-auto rounded-full border-4 border-patisserie-100 border-t-patisserie-700 animate-spin mb-5" id="spinner"></div>
+        <i id="done-icon" class="hidden fa-solid fa-circle-check text-green-600 text-5xl mb-4"></i>
+        <p class="font-serif text-xl font-bold text-slate-900" id="proc-title">Processing...</p><p class="text-sm text-slate-500 mt-1" id="proc-sub"></p>
+    </div>
+</div>
+
+<script>
+    const user = Auth.requireLogin();
+    let placing = false, fulfil = 'delivery', method = 'card';
+
+    function init() {
+        UI.journey(document.getElementById('journey'), 1);
+        if (!Cart.items().length) return Nav.replace('dashboard.html#menu');
+        document.getElementById('k-name').value = user.name;
+        document.getElementById('k-phone').value = user.phone;
+        document.getElementById('k-email').value = user.email;
+        document.getElementById('mm-phone').value = user.phone;
+        document.getElementById('mm-net').innerHTML = CONFIG.networks.map(n => `<option>${esc(n)}</option>`).join('');
+        document.getElementById('k-time').innerHTML = '<option value="">Select a time window...</option>' + TIME_SLOTS.map(t => `<option>${t}</option>`).join('');
+        const lead = Cart.hasCustom() ? 3 : 1;
+        document.getElementById('k-date').min = minDate(lead);
+        document.getElementById('date-hint').textContent = lead === 3 ? 'Custom creations need at least 3 days notice.' : 'Baked fresh: earliest date is tomorrow.';
+        document.getElementById('fee-hint').textContent = `${fmt(CONFIG.deliveryFee)} (free over ${fmt(CONFIG.freeDeliveryOver)})`;
+        document.getElementById('pickup-hint').textContent = CONFIG.address;
+        document.getElementById('bank-details').innerHTML = `${esc(CONFIG.bank.name)}<br>Account name: ${esc(CONFIG.bank.account)}<br>Account number: ${esc(CONFIG.bank.number)}`;
+        renderSummary(); syncFulfil(); syncMethod();
+    }
+
+    function totals() { const sub = Cart.subtotal(), fee = Cart.fee(sub, fulfil); return { sub, fee, total: sub + fee }; }
+    function renderSummary() {
+        document.getElementById('sum-items').innerHTML = Cart.items().map(i => `<div class="flex gap-3">
+            ${i.image ? `<img src="${i.image}" alt="" class="w-14 h-14 rounded-xl object-cover">` : `<span class="w-14 h-14 rounded-xl bg-patisserie-100 text-patisserie-700 grid place-items-center"><i class="fa-solid fa-pen-ruler"></i></span>`}
+            <div class="flex-1 min-w-0"><p class="text-sm font-semibold text-slate-900 leading-snug">${esc(i.name)}</p><p class="text-xs text-slate-500">Qty ${i.qty}</p></div><span class="text-sm font-semibold">${fmt(i.price * i.qty)}</span></div>`).join('');
+        const t = totals();
+        document.getElementById('sum-sub').textContent = fmt(t.sub);
+        document.getElementById('sum-fee').textContent = fulfil === 'pickup' ? 'Pickup (free)' : (t.fee ? fmt(t.fee) : 'Free');
+        document.getElementById('sum-total').textContent = fmt(t.total);
+        document.getElementById('pay-label').textContent = method === 'cod' ? 'Place order' : method === 'bank' ? 'Place order & get bank details' : `Pay ${fmt(t.total)}`;
+    }
+    function syncFulfil() {
+        fulfil = document.querySelector('input[name=fulfil]:checked').value;
+        document.querySelectorAll('#fulfil-cards .pay-card').forEach(c => c.classList.toggle('selected', c.dataset.f === fulfil));
+        document.getElementById('addr-box').classList.toggle('hidden', fulfil !== 'delivery');
+        document.getElementById('cod-title').textContent = fulfil === 'delivery' ? 'Pay on delivery' : 'Pay on pickup';
+        document.getElementById('cod-text').textContent = fulfil === 'delivery'
+            ? 'Pay the rider in cash or mobile money when your order arrives. Please keep the exact amount ready.'
+            : 'Pay at the bakery counter when you collect your order.';
+        renderSummary();
+    }
+    function syncMethod() {
+        method = document.querySelector('input[name=pay]:checked').value;
+        document.querySelectorAll('#pay-cards .pay-card').forEach(c => c.classList.toggle('selected', c.dataset.m === method));
+        document.querySelectorAll('[data-panel]').forEach(p => p.classList.toggle('hidden', p.dataset.panel !== method));
+        renderSummary();
+    }
+    document.querySelectorAll('input[name=fulfil]').forEach(r => r.addEventListener('change', syncFulfil));
+    document.querySelectorAll('input[name=pay]').forEach(r => r.addEventListener('change', syncMethod));
+    document.addEventListener('cart:changed', () => { if (!placing) { if (!Cart.items().length) Nav.replace('dashboard.html#menu'); else renderSummary(); } });
+
+    // Input formatting
+    document.getElementById('cc-num').addEventListener('input', e => { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 19).replace(/(.{4})/g, '$1 ').trim(); });
+    document.getElementById('cc-exp').addEventListener('input', e => { let v = e.target.value.replace(/\D/g, '').slice(0, 4); if (v.length > 2) v = v.slice(0, 2) + '/' + v.slice(2); e.target.value = v; });
+    document.getElementById('cc-cvc').addEventListener('input', e => { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 4); });
+
+    const luhn = n => { let s = 0, alt = false; for (let i = n.length - 1; i >= 0; i--) { let d = +n[i]; if (alt) { d *= 2; if (d > 9) d -= 9; } s += d; alt = !alt; } return s % 10 === 0; };
+    const v = id => document.getElementById(id).value.trim();
+    const fail = (m, id) => { UI.toast(m, 'error'); if (id) document.getElementById(id).focus(); return false; };
+
+    function validate() {
+        if (v('k-name').length < 2) return fail('Please enter your name.', 'k-name');
+        if (v('k-phone').replace(/\D/g, '').length < 9) return fail('Please enter a valid phone number.', 'k-phone');
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v('k-email'))) return fail('Please enter a valid email.', 'k-email');
+        if (fulfil === 'delivery' && v('k-address').length < 8) return fail('Please enter your full delivery address.', 'k-address');
+        if (!v('k-date')) return fail('Please choose the date you need your order.', 'k-date');
+        if (v('k-date') < document.getElementById('k-date').min) return fail('That date is too soon. Please pick a later date.', 'k-date');
+        if (!v('k-time')) return fail('Please choose a time window.', 'k-time');
+        if (method === 'card') {
+            const n = v('cc-num').replace(/\s/g, ''), [mm, yy] = v('cc-exp').split('/');
+            if (v('cc-name').length < 2) return fail('Please enter the name on the card.', 'cc-name');
+            if (n.length < 13 || !luhn(n)) return fail('That card number does not look right.', 'cc-num');
+            const now = new Date(), expOk = mm >= 1 && mm <= 12 && yy && new Date(2000 + +yy, +mm, 0, 23, 59) >= now;
+            if (!expOk) return fail('Please check the card expiry date.', 'cc-exp');
+            if (!/^\d{3,4}$/.test(v('cc-cvc'))) return fail('Please enter the card CVC.', 'cc-cvc');
+        }
+        if (method === 'mobile' && v('mm-phone').replace(/\D/g, '').length < 9) return fail('Please enter your mobile money number.', 'mm-phone');
+        return true;
+    }
+
+    const wait = ms => new Promise(r => setTimeout(r, ms));
+    async function showProcessing(steps) {
+        const o = document.getElementById('processing'); o.classList.remove('hidden'); o.classList.add('flex');
+        for (const [t, s] of steps) { document.getElementById('proc-title').textContent = t; document.getElementById('proc-sub').textContent = s; await wait(1100); }
+    }
+
+    document.getElementById('checkout-form').addEventListener('submit', async e => {
+        e.preventDefault(); if (placing || !validate()) return;
+        placing = true; document.getElementById('pay-btn').disabled = true;
+        const t = totals();
+        const labels = { card: 'Card', mobile: 'Mobile money (' + v('mm-net') + ')', bank: 'Bank transfer', cod: fulfil === 'delivery' ? 'Pay on delivery' : 'Pay on pickup' };
+        const status = { card: 'paid', mobile: 'paid', bank: 'awaiting_transfer', cod: fulfil === 'delivery' ? 'pay_on_delivery' : 'pay_on_pickup' }[method];
+        const steps = { card: [['Verifying your card...', 'Please do not close this page'], ['Payment approved', 'Preparing your order...']],
+            mobile: [['Sending request to your phone...', v('mm-phone')], ['Waiting for approval...', 'Confirm the prompt on your phone'], ['Payment received', 'Preparing your order...']],
+            bank: [['Placing your order...', 'Generating your reference']], cod: [['Placing your order...', 'Almost done']] }[method];
+        await showProcessing(steps);
+        const order = Orders.create({ userId: user.id, items: Cart.items(), subtotal: t.sub, fee: t.fee, total: t.total, fulfilment: fulfil,
+            address: fulfil === 'delivery' ? v('k-address') : '', date: v('k-date'), time: v('k-time'), notes: v('k-notes'),
+            contact: { name: v('k-name'), phone: v('k-phone'), email: v('k-email') }, payment: { method, label: labels[method], status } });
+        Cart.clear();
+        document.getElementById('spinner').classList.add('hidden'); document.getElementById('done-icon').classList.remove('hidden');
+        document.getElementById('proc-title').textContent = 'Order placed!'; document.getElementById('proc-sub').textContent = `Taking you to your tracking page (${order.id})...`;
+        setTimeout(() => Nav.go('dashboard.html?placed=' + order.id + '#orders'), 1100);
+    });
+
+    if (user) init();
+</script>
+</body>
+</html>

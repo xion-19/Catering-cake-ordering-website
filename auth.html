@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sign in or create an account | Tima's BAKES</title>
+    <link rel="icon" href="logo.webp">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="js/app.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400..900;1,400..900&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/styles.css">
+</head>
+<body class="bg-patisserie-50 text-slate-800 antialiased min-h-screen">
+<div class="min-h-screen grid lg:grid-cols-2">
+
+    <!-- Visual panel -->
+    <aside class="relative hidden lg:block">
+        <img src="https://images.unsplash.com/photo-1535141192574-5d4897c13136?auto=format&fit=crop&q=80&w=1200" alt="" class="absolute inset-0 w-full h-full object-cover">
+        <div class="absolute inset-0 bg-gradient-to-t from-patisserie-950/90 via-patisserie-950/40 to-patisserie-950/20"></div>
+        <div class="relative h-full flex flex-col justify-between p-12 text-white">
+            <a href="index.html" class="flex items-center gap-3"><img src="logo.webp" alt="" class="w-12 h-12 rounded-full object-cover"><span class="font-serif text-2xl font-bold">Tima's BAKES</span></a>
+            <div class="max-w-md">
+                <h2 class="font-serif text-4xl font-bold leading-tight">Your own private space for sweet orders.</h2>
+                <ul class="mt-6 space-y-3 text-patisserie-100">
+                    <li class="flex gap-3"><i class="fa-solid fa-check mt-1 text-patisserie-300"></i> Order favourites or describe a custom cake</li>
+                    <li class="flex gap-3"><i class="fa-solid fa-check mt-1 text-patisserie-300"></i> Pay by card, mobile money, bank or on delivery</li>
+                    <li class="flex gap-3"><i class="fa-solid fa-check mt-1 text-patisserie-300"></i> Track every order from oven to doorstep</li>
+                </ul>
+            </div>
+        </div>
+    </aside>
+
+    <!-- Form panel -->
+    <main class="flex items-center justify-center px-4 py-10 sm:px-8">
+        <div class="w-full max-w-md">
+            <a href="index.html" class="lg:hidden flex items-center gap-3 mb-8"><img src="logo.webp" alt="" class="w-11 h-11 rounded-full object-cover"><span class="font-serif text-xl font-bold text-patisserie-900">Tima's BAKES</span></a>
+            <a href="index.html" class="hidden lg:inline-flex items-center gap-2 text-sm text-slate-500 hover:text-patisserie-800 mb-6"><i class="fa-solid fa-arrow-left"></i> Back to home</a>
+
+            <div class="bg-white rounded-3xl shadow-xl border border-patisserie-200 p-7 sm:p-9">
+                <div class="grid grid-cols-2 bg-patisserie-100 rounded-full p-1 mb-7" role="tablist">
+                    <button id="tab-signin" role="tab" class="py-2.5 rounded-full text-sm font-semibold transition">Sign in</button>
+                    <button id="tab-signup" role="tab" class="py-2.5 rounded-full text-sm font-semibold transition">Create account</button>
+                </div>
+
+                <div id="form-error" class="hidden mb-5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm px-4 py-3" role="alert"></div>
+
+                <!-- Sign in -->
+                <form id="form-signin" class="space-y-5" novalidate>
+                    <div><h1 class="font-serif text-2xl font-bold text-slate-900">Welcome back</h1><p class="text-sm text-slate-500 mt-1">Sign in to continue to your orders.</p></div>
+                    <div><label class="block text-sm font-semibold mb-1.5" for="si-email">Email</label><input id="si-email" type="email" autocomplete="email" class="field" placeholder="you@example.com" required></div>
+                    <div><label class="block text-sm font-semibold mb-1.5" for="si-pass">Password</label>
+                        <div class="relative"><input id="si-pass" type="password" autocomplete="current-password" class="field pr-12" placeholder="Your password" required>
+                        <button type="button" data-toggle="si-pass" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-patisserie-800" aria-label="Show password"><i class="fa-solid fa-eye"></i></button></div></div>
+                    <button type="submit" class="w-full bg-patisserie-800 hover:bg-patisserie-900 text-white py-3.5 rounded-xl font-semibold shadow-md transition flex items-center justify-center gap-2 disabled:opacity-60"><span>Sign in</span></button>
+                    <p class="text-center text-sm text-slate-500">New here? <button type="button" data-switch="signup" class="font-semibold text-patisserie-800 hover:underline">Create an account</button></p>
+                </form>
+
+                <!-- Sign up -->
+                <form id="form-signup" class="space-y-4 hidden" novalidate>
+                    <div><h1 class="font-serif text-2xl font-bold text-slate-900">Create your account</h1><p class="text-sm text-slate-500 mt-1">It takes less than a minute.</p></div>
+                    <div><label class="block text-sm font-semibold mb-1.5" for="su-name">Full name</label><input id="su-name" type="text" autocomplete="name" class="field" placeholder="Jane Doe" required></div>
+                    <div class="grid sm:grid-cols-2 gap-4">
+                        <div><label class="block text-sm font-semibold mb-1.5" for="su-email">Email</label><input id="su-email" type="email" autocomplete="email" class="field" placeholder="you@example.com" required></div>
+                        <div><label class="block text-sm font-semibold mb-1.5" for="su-phone">Phone</label><input id="su-phone" type="tel" autocomplete="tel" class="field" placeholder="+255 7XX XXX XXX" required></div>
+                    </div>
+                    <div><label class="block text-sm font-semibold mb-1.5" for="su-pass">Password</label>
+                        <div class="relative"><input id="su-pass" type="password" autocomplete="new-password" class="field pr-12" placeholder="At least 8 characters" required>
+                        <button type="button" data-toggle="su-pass" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-patisserie-800" aria-label="Show password"><i class="fa-solid fa-eye"></i></button></div>
+                        <div class="h-1.5 bg-slate-100 rounded-full mt-2 overflow-hidden"><div id="strength" class="h-full w-0 rounded-full transition-all"></div></div></div>
+                    <div><label class="block text-sm font-semibold mb-1.5" for="su-pass2">Confirm password</label><input id="su-pass2" type="password" autocomplete="new-password" class="field" placeholder="Repeat password" required></div>
+                    <button type="submit" class="w-full bg-patisserie-800 hover:bg-patisserie-900 text-white py-3.5 rounded-xl font-semibold shadow-md transition flex items-center justify-center gap-2 disabled:opacity-60"><span>Create account</span></button>
+                    <p class="text-center text-sm text-slate-500">Already registered? <button type="button" data-switch="signin" class="font-semibold text-patisserie-800 hover:underline">Sign in</button></p>
+                </form>
+            </div>
+            <p class="text-xs text-center text-slate-400 mt-5">Demo mode: your account is saved only in this browser.</p>
+        </div>
+    </main>
+</div>
+
+<script>
+    const params = new URLSearchParams(location.search);
+    const next = safeNext(params.get('next'));
+    if (Auth.current()) Nav.replace(next);
+
+    const errBox = document.getElementById('form-error');
+    const showError = m => { errBox.textContent = m; errBox.classList.remove('hidden'); };
+    const clearError = () => errBox.classList.add('hidden');
+
+    function setMode(mode) {
+        clearError();
+        const up = mode === 'signup';
+        document.getElementById('form-signin').classList.toggle('hidden', up);
+        document.getElementById('form-signup').classList.toggle('hidden', !up);
+        const on = 'bg-white text-patisserie-900 shadow', off = 'text-slate-600 hover:text-patisserie-800';
+        document.getElementById('tab-signup').className = 'py-2.5 rounded-full text-sm font-semibold transition ' + (up ? on : off);
+        document.getElementById('tab-signin').className = 'py-2.5 rounded-full text-sm font-semibold transition ' + (up ? off : on);
+        history.replaceState(null, '', '?mode=' + mode + (params.get('next') ? '&next=' + encodeURIComponent(params.get('next')) : ''));
+        document.getElementById(up ? 'su-name' : 'si-email').focus({ preventScroll: true });
+    }
+    document.getElementById('tab-signin').onclick = () => setMode('signin');
+    document.getElementById('tab-signup').onclick = () => setMode('signup');
+    document.querySelectorAll('[data-switch]').forEach(b => b.onclick = () => setMode(b.dataset.switch));
+    setMode(params.get('mode') === 'signin' ? 'signin' : 'signup');
+
+    document.querySelectorAll('[data-toggle]').forEach(b => b.onclick = () => {
+        const i = document.getElementById(b.dataset.toggle), show = i.type === 'password';
+        i.type = show ? 'text' : 'password'; b.innerHTML = `<i class="fa-solid ${show ? 'fa-eye-slash' : 'fa-eye'}"></i>`;
+    });
+
+    document.getElementById('su-pass').addEventListener('input', e => {
+        const v = e.target.value; let s = 0;
+        if (v.length >= 8) s++; if (/[A-Z]/.test(v) && /[a-z]/.test(v)) s++; if (/\d/.test(v)) s++; if (/[^A-Za-z0-9]/.test(v)) s++;
+        const bar = document.getElementById('strength');
+        bar.style.width = (v ? Math.max(s, 1) * 25 : 0) + '%';
+        bar.style.background = ['#dc2626', '#dc2626', '#f59e0b', '#84cc16', '#16a34a'][v ? Math.max(s, 1) : 0];
+    });
+
+    const busy = (form, on, label) => { const b = form.querySelector('button[type=submit]'); b.disabled = on; b.querySelector('span').textContent = on ? 'Please wait...' : label; };
+    const emailOk = e => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
+
+    document.getElementById('form-signin').addEventListener('submit', async e => {
+        e.preventDefault(); clearError();
+        const email = document.getElementById('si-email').value, pass = document.getElementById('si-pass').value;
+        if (!emailOk(email)) return showError('Please enter a valid email address.');
+        if (!pass) return showError('Please enter your password.');
+        busy(e.target, true, 'Sign in');
+        try { const u = await Auth.signIn(email, pass); UI.toast(`Welcome back, ${u.name.split(' ')[0]}!`, 'success'); setTimeout(() => Nav.go(next), 600); }
+        catch (err) { showError(err.message); busy(e.target, false, 'Sign in'); }
+    });
+
+    document.getElementById('form-signup').addEventListener('submit', async e => {
+        e.preventDefault(); clearError();
+        const v = id => document.getElementById(id).value;
+        if (v('su-name').trim().length < 2) return showError('Please enter your full name.');
+        if (!emailOk(v('su-email'))) return showError('Please enter a valid email address.');
+        if (v('su-phone').replace(/\D/g, '').length < 9) return showError('Please enter a valid phone number.');
+        if (v('su-pass').length < 8) return showError('Password must be at least 8 characters.');
+        if (v('su-pass') !== v('su-pass2')) return showError('Passwords do not match.');
+        busy(e.target, true, 'Create account');
+        try { const u = await Auth.signUp({ name: v('su-name'), email: v('su-email'), phone: v('su-phone'), password: v('su-pass') });
+              UI.toast(`Account created. Welcome, ${u.name.split(' ')[0]}!`, 'success'); setTimeout(() => Nav.go(next), 700); }
+        catch (err) { showError(err.message); busy(e.target, false, 'Create account'); }
+    });
+</script>
+</body>
+</html>
