@@ -53,3 +53,6 @@ body.page-leave { opacity: 0; transform: translateY(-6px); transition: opacity .
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
   .reveal { opacity: 1; transform: none; }
 }
+
+/* Hide protected pages until the session check finishes (avoids a flash of content) */
+body.auth-pending main, body.auth-pending #site-footer { visibility: hidden; }

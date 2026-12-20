@@ -6,6 +6,8 @@
     <title>Sign in or create an account | Tima's BAKES</title>
     <link rel="icon" href="logo.webp">
     <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="js/supabase-config.js"></script>
     <script src="js/app.js"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400..900;1,400..900&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
@@ -38,7 +40,7 @@
             <a href="index.html" class="hidden lg:inline-flex items-center gap-2 text-sm text-slate-500 hover:text-patisserie-800 mb-6"><i class="fa-solid fa-arrow-left"></i> Back to home</a>
 
             <div class="bg-white rounded-3xl shadow-xl border border-patisserie-200 p-7 sm:p-9">
-                <div class="grid grid-cols-2 bg-patisserie-100 rounded-full p-1 mb-7" role="tablist">
+                <div id="tabs" class="grid grid-cols-2 bg-patisserie-100 rounded-full p-1 mb-7" role="tablist">
                     <button id="tab-signin" role="tab" class="py-2.5 rounded-full text-sm font-semibold transition">Sign in</button>
                     <button id="tab-signup" role="tab" class="py-2.5 rounded-full text-sm font-semibold transition">Create account</button>
                 </div>
@@ -52,6 +54,7 @@
                     <div><label class="block text-sm font-semibold mb-1.5" for="si-pass">Password</label>
                         <div class="relative"><input id="si-pass" type="password" autocomplete="current-password" class="field pr-12" placeholder="Your password" required>
                         <button type="button" data-toggle="si-pass" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-patisserie-800" aria-label="Show password"><i class="fa-solid fa-eye"></i></button></div></div>
+                    <div class="text-right -mt-2"><button type="button" id="forgot-btn" class="text-xs font-semibold text-patisserie-800 hover:underline">Forgot password?</button></div>
                     <button type="submit" class="w-full bg-patisserie-800 hover:bg-patisserie-900 text-white py-3.5 rounded-xl font-semibold shadow-md transition flex items-center justify-center gap-2 disabled:opacity-60"><span>Sign in</span></button>
                     <p class="text-center text-sm text-slate-500">New here? <button type="button" data-switch="signup" class="font-semibold text-patisserie-800 hover:underline">Create an account</button></p>
                 </form>
@@ -72,8 +75,34 @@
                     <button type="submit" class="w-full bg-patisserie-800 hover:bg-patisserie-900 text-white py-3.5 rounded-xl font-semibold shadow-md transition flex items-center justify-center gap-2 disabled:opacity-60"><span>Create account</span></button>
                     <p class="text-center text-sm text-slate-500">Already registered? <button type="button" data-switch="signin" class="font-semibold text-patisserie-800 hover:underline">Sign in</button></p>
                 </form>
+
+                <!-- Check your email -->
+                <div id="panel-confirm" class="hidden text-center space-y-4">
+                    <span class="w-16 h-16 mx-auto rounded-full bg-patisserie-100 text-patisserie-800 grid place-items-center text-2xl"><i class="fa-solid fa-envelope-circle-check"></i></span>
+                    <h1 class="font-serif text-2xl font-bold text-slate-900">Check your email</h1>
+                    <p class="text-sm text-slate-600">We sent a confirmation link to <b id="confirm-email"></b>. Click it to activate your account, then come back to sign in.</p>
+                    <p class="text-xs text-slate-500">Can't find it? Check your spam folder.</p>
+                    <button type="button" id="resend-btn" class="w-full border border-patisserie-300 hover:bg-patisserie-100 text-patisserie-900 py-3 rounded-xl text-sm font-semibold transition">Resend confirmation email</button>
+                    <button type="button" data-switch="signin" class="text-sm font-semibold text-patisserie-800 hover:underline">Back to sign in</button>
+                </div>
+
+                <!-- Forgot password -->
+                <form id="form-forgot" class="space-y-5 hidden" novalidate>
+                    <div><h1 class="font-serif text-2xl font-bold text-slate-900">Reset your password</h1><p class="text-sm text-slate-500 mt-1">Enter your email and we'll send you a reset link.</p></div>
+                    <div><label class="block text-sm font-semibold mb-1.5" for="fg-email">Email</label><input id="fg-email" type="email" class="field" placeholder="you@example.com" required></div>
+                    <button type="submit" class="w-full bg-patisserie-800 hover:bg-patisserie-900 text-white py-3.5 rounded-xl font-semibold shadow-md transition disabled:opacity-60"><span>Send reset link</span></button>
+                    <p class="text-center text-sm"><button type="button" data-switch="signin" class="font-semibold text-patisserie-800 hover:underline">Back to sign in</button></p>
+                </form>
+
+                <!-- Choose a new password -->
+                <form id="form-reset" class="space-y-5 hidden" novalidate>
+                    <div><h1 class="font-serif text-2xl font-bold text-slate-900">Choose a new password</h1><p class="text-sm text-slate-500 mt-1">Use at least 8 characters.</p></div>
+                    <div><label class="block text-sm font-semibold mb-1.5" for="rs-pass">New password</label><input id="rs-pass" type="password" autocomplete="new-password" class="field" required></div>
+                    <div><label class="block text-sm font-semibold mb-1.5" for="rs-pass2">Confirm password</label><input id="rs-pass2" type="password" autocomplete="new-password" class="field" required></div>
+                    <button type="submit" class="w-full bg-patisserie-800 hover:bg-patisserie-900 text-white py-3.5 rounded-xl font-semibold shadow-md transition disabled:opacity-60"><span>Update password</span></button>
+                </form>
             </div>
-            <p class="text-xs text-center text-slate-400 mt-5">Demo mode: your account is saved only in this browser.</p>
+            <p class="text-xs text-center text-slate-400 mt-5"><i class="fa-solid fa-lock"></i> Your account is protected by Supabase authentication.</p>
         </div>
     </main>
 </div>
@@ -81,67 +110,116 @@
 <script>
     const params = new URLSearchParams(location.search);
     const next = safeNext(params.get('next'));
-    if (Auth.current()) Nav.replace(next);
-
     const errBox = document.getElementById('form-error');
-    const showError = m => { errBox.textContent = m; errBox.classList.remove('hidden'); };
-    const clearError = () => errBox.classList.add('hidden');
-
-    function setMode(mode) {
-        clearError();
-        const up = mode === 'signup';
-        document.getElementById('form-signin').classList.toggle('hidden', up);
-        document.getElementById('form-signup').classList.toggle('hidden', !up);
-        const on = 'bg-white text-patisserie-900 shadow', off = 'text-slate-600 hover:text-patisserie-800';
-        document.getElementById('tab-signup').className = 'py-2.5 rounded-full text-sm font-semibold transition ' + (up ? on : off);
-        document.getElementById('tab-signin').className = 'py-2.5 rounded-full text-sm font-semibold transition ' + (up ? off : on);
-        history.replaceState(null, '', '?mode=' + mode + (params.get('next') ? '&next=' + encodeURIComponent(params.get('next')) : ''));
-        document.getElementById(up ? 'su-name' : 'si-email').focus({ preventScroll: true });
+    const clearError = () => { errBox.classList.add('hidden'); errBox.innerHTML = ''; };
+    function showError(m, resendEmail) {
+        errBox.textContent = m; errBox.classList.remove('hidden');
+        if (resendEmail) {
+            const b = document.createElement('button'); b.type = 'button'; b.className = 'block mt-2 font-semibold underline'; b.textContent = 'Resend confirmation email';
+            b.onclick = () => resendConfirmation(resendEmail, b); errBox.appendChild(b);
+        }
     }
-    document.getElementById('tab-signin').onclick = () => setMode('signin');
-    document.getElementById('tab-signup').onclick = () => setMode('signup');
+    const $id = id => document.getElementById(id);
+    const emailOk = e => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
+    const busy = (form, on, label) => { const b = form.querySelector('button[type=submit]'); b.disabled = on; b.querySelector('span').textContent = on ? 'Please wait...' : label; };
+
+    function show(name) {
+        clearError();
+        ['signin', 'signup', 'forgot', 'reset'].forEach(n => $id('form-' + n).classList.toggle('hidden', n !== name));
+        $id('panel-confirm').classList.toggle('hidden', name !== 'confirm');
+        $id('tabs').classList.toggle('hidden', !['signin', 'signup'].includes(name));
+    }
+    function setMode(mode) {
+        show(mode);
+        if (mode === 'signin' || mode === 'signup') {
+            const up = mode === 'signup', on = 'bg-white text-patisserie-900 shadow', off = 'text-slate-600 hover:text-patisserie-800';
+            $id('tab-signup').className = 'py-2.5 rounded-full text-sm font-semibold transition ' + (up ? on : off);
+            $id('tab-signin').className = 'py-2.5 rounded-full text-sm font-semibold transition ' + (up ? off : on);
+            if (!location.hash) history.replaceState(null, '', '?mode=' + mode + (params.get('next') ? '&next=' + encodeURIComponent(params.get('next')) : ''));
+        }
+    }
+    $id('tab-signin').onclick = () => setMode('signin');
+    $id('tab-signup').onclick = () => setMode('signup');
     document.querySelectorAll('[data-switch]').forEach(b => b.onclick = () => setMode(b.dataset.switch));
-    setMode(params.get('mode') === 'signin' ? 'signin' : 'signup');
-
+    $id('forgot-btn').onclick = () => { setMode('forgot'); $id('fg-email').value = $id('si-email').value; };
     document.querySelectorAll('[data-toggle]').forEach(b => b.onclick = () => {
-        const i = document.getElementById(b.dataset.toggle), show = i.type === 'password';
-        i.type = show ? 'text' : 'password'; b.innerHTML = `<i class="fa-solid ${show ? 'fa-eye-slash' : 'fa-eye'}"></i>`;
+        const i = $id(b.dataset.toggle), sh = i.type === 'password';
+        i.type = sh ? 'text' : 'password'; b.innerHTML = `<i class="fa-solid ${sh ? 'fa-eye-slash' : 'fa-eye'}"></i>`;
     });
-
-    document.getElementById('su-pass').addEventListener('input', e => {
+    $id('su-pass').addEventListener('input', e => {
         const v = e.target.value; let s = 0;
         if (v.length >= 8) s++; if (/[A-Z]/.test(v) && /[a-z]/.test(v)) s++; if (/\d/.test(v)) s++; if (/[^A-Za-z0-9]/.test(v)) s++;
-        const bar = document.getElementById('strength');
-        bar.style.width = (v ? Math.max(s, 1) * 25 : 0) + '%';
+        const bar = $id('strength'); bar.style.width = (v ? Math.max(s, 1) * 25 : 0) + '%';
         bar.style.background = ['#dc2626', '#dc2626', '#f59e0b', '#84cc16', '#16a34a'][v ? Math.max(s, 1) : 0];
     });
 
-    const busy = (form, on, label) => { const b = form.querySelector('button[type=submit]'); b.disabled = on; b.querySelector('span').textContent = on ? 'Please wait...' : label; };
-    const emailOk = e => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
+    let lastResend = 0;
+    async function resendConfirmation(email, btn) {
+        if (Date.now() - lastResend < 30000) return UI.toast('Please wait a few seconds before resending.', 'info');
+        lastResend = Date.now();
+        try { await Auth.resend(email); UI.toast('Confirmation email sent. Check your inbox.', 'success'); }
+        catch (err) { UI.toast(err.message, 'error'); }
+    }
+    let pendingEmail = '';
+    $id('resend-btn').onclick = () => resendConfirmation(pendingEmail);
 
-    document.getElementById('form-signin').addEventListener('submit', async e => {
+    $id('form-signin').addEventListener('submit', async e => {
         e.preventDefault(); clearError();
-        const email = document.getElementById('si-email').value, pass = document.getElementById('si-pass').value;
+        const email = $id('si-email').value, pass = $id('si-pass').value;
         if (!emailOk(email)) return showError('Please enter a valid email address.');
         if (!pass) return showError('Please enter your password.');
         busy(e.target, true, 'Sign in');
         try { const u = await Auth.signIn(email, pass); UI.toast(`Welcome back, ${u.name.split(' ')[0]}!`, 'success'); setTimeout(() => Nav.go(next), 600); }
-        catch (err) { showError(err.message); busy(e.target, false, 'Sign in'); }
+        catch (err) { showError(err.message, err.unconfirmed ? email : null); busy(e.target, false, 'Sign in'); }
     });
 
-    document.getElementById('form-signup').addEventListener('submit', async e => {
+    $id('form-signup').addEventListener('submit', async e => {
         e.preventDefault(); clearError();
-        const v = id => document.getElementById(id).value;
+        const v = id => $id(id).value;
         if (v('su-name').trim().length < 2) return showError('Please enter your full name.');
         if (!emailOk(v('su-email'))) return showError('Please enter a valid email address.');
         if (v('su-phone').replace(/\D/g, '').length < 9) return showError('Please enter a valid phone number.');
         if (v('su-pass').length < 8) return showError('Password must be at least 8 characters.');
         if (v('su-pass') !== v('su-pass2')) return showError('Passwords do not match.');
         busy(e.target, true, 'Create account');
-        try { const u = await Auth.signUp({ name: v('su-name'), email: v('su-email'), phone: v('su-phone'), password: v('su-pass') });
-              UI.toast(`Account created. Welcome, ${u.name.split(' ')[0]}!`, 'success'); setTimeout(() => Nav.go(next), 700); }
-        catch (err) { showError(err.message); busy(e.target, false, 'Create account'); }
+        try {
+            const r = await Auth.signUp({ name: v('su-name'), email: v('su-email'), phone: v('su-phone'), password: v('su-pass') });
+            if (r.confirmed) { UI.toast('Account created. Welcome!', 'success'); setTimeout(() => Nav.go(next), 700); }
+            else { pendingEmail = v('su-email').trim().toLowerCase(); $id('confirm-email').textContent = pendingEmail; show('confirm'); }
+        } catch (err) { showError(err.message); }
+        busy(e.target, false, 'Create account');
     });
+
+    $id('form-forgot').addEventListener('submit', async e => {
+        e.preventDefault(); clearError();
+        const email = $id('fg-email').value;
+        if (!emailOk(email)) return showError('Please enter a valid email address.');
+        busy(e.target, true, 'Send reset link');
+        try { await Auth.forgot(email); UI.toast('If that email has an account, a reset link is on its way.', 'success'); setMode('signin'); }
+        catch (err) { showError(err.message); }
+        busy(e.target, false, 'Send reset link');
+    });
+
+    $id('form-reset').addEventListener('submit', async e => {
+        e.preventDefault(); clearError();
+        if ($id('rs-pass').value.length < 8) return showError('Password must be at least 8 characters.');
+        if ($id('rs-pass').value !== $id('rs-pass2').value) return showError('Passwords do not match.');
+        busy(e.target, true, 'Update password');
+        try { await Auth.updatePassword($id('rs-pass').value); UI.toast('Password updated. Welcome back!', 'success'); setTimeout(() => Nav.go('dashboard.html'), 700); }
+        catch (err) { showError(err.message); busy(e.target, false, 'Update password'); }
+    });
+
+    (async () => {
+        const mode = params.get('mode');
+        if (mode === 'reset') show('reset'); else setMode(mode === 'signin' ? 'signin' : 'signup');
+        await Auth.ready();
+        if (!sb) return UI.configError();
+        if (mode === 'reset') return;                       // recovery link signs the person in; let them set a new password
+        if (Auth.current()) {
+            if (params.get('confirmed')) UI.toast('Email confirmed. Welcome!', 'success');
+            setTimeout(() => Nav.replace(next), params.get('confirmed') ? 900 : 0);
+        } else if (params.get('confirmed')) { UI.toast('Email confirmed. You can sign in now.', 'success'); }
+    })();
 </script>
 </body>
 </html>

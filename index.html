@@ -7,6 +7,8 @@
     <meta name="description" content="Artisan cakes, pastries and dessert catering, baked fresh and delivered to your door. Create a free account to order.">
     <link rel="icon" href="logo.webp">
     <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="js/supabase-config.js"></script>
     <script src="js/app.js"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400..900;1,400..900&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
@@ -151,6 +153,7 @@
         UI.reveal();
 
         // Adapt call-to-action buttons if the visitor is already signed in
+        Auth.ready().then(() => {
         const user = Auth.current();
         if (user) {
             document.querySelectorAll('[data-cta]').forEach(a => a.setAttribute('href', 'dashboard.html'));
@@ -158,6 +161,7 @@
             document.querySelectorAll('[data-signin]').forEach(a => { a.textContent = 'Hi, ' + user.name.split(' ')[0]; a.setAttribute('href', 'dashboard.html'); });
             document.querySelectorAll('header [data-cta]').forEach(a => a.textContent = 'My space');
         }
+        });
     </script>
 </body>
 </html>

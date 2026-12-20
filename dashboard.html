@@ -6,12 +6,14 @@
     <title>My space | Tima's BAKES</title>
     <link rel="icon" href="logo.webp">
     <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="js/supabase-config.js"></script>
     <script src="js/app.js"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400..900;1,400..900&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="css/styles.css">
 </head>
-<body class="bg-patisserie-50 text-slate-800 antialiased selection:bg-patisserie-200">
+<body class="auth-pending bg-patisserie-50 text-slate-800 antialiased selection:bg-patisserie-200">
 
 <header class="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-patisserie-200 shadow-sm">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
@@ -32,6 +34,7 @@
         <a href="#menu" data-tab="menu" class="tab-link px-4 py-3 text-sm font-semibold whitespace-nowrap border-b-2"><i class="fa-solid fa-cake-candles mr-1.5"></i>Menu</a>
         <a href="#custom" data-tab="custom" class="tab-link px-4 py-3 text-sm font-semibold whitespace-nowrap border-b-2"><i class="fa-solid fa-pen-ruler mr-1.5"></i>Custom order</a>
         <a href="#orders" data-tab="orders" class="tab-link px-4 py-3 text-sm font-semibold whitespace-nowrap border-b-2"><i class="fa-solid fa-location-dot mr-1.5"></i>My orders <span id="active-count" class="hidden ml-1 bg-patisserie-700 text-white text-[10px] px-1.5 py-0.5 rounded-full"></span></a>
+        <a href="admin.html" id="admin-link" class="hidden ml-auto px-4 py-3 text-sm font-semibold whitespace-nowrap text-patisserie-800 hover:text-patisserie-900"><i class="fa-solid fa-screwdriver-wrench mr-1.5"></i>Admin</a>
     </nav>
 </header>
 
@@ -101,7 +104,7 @@
 </div>
 
 <script>
-    const user = Auth.requireLogin();
+    let user = null;
     const params = new URLSearchParams(location.search);
     let currentFilter = 'all';
     const openOrders = new Set();
@@ -115,8 +118,10 @@
         Cart.updateBadge(); renderCart();
         document.addEventListener('cart:changed', renderCart);
         window.addEventListener('hashchange', route); route();
-        setInterval(() => { if (currentTab === 'orders') renderOrders(); updateActiveCount(); }, 5000);
-        updateActiveCount();
+        refreshOrders();
+        Orders.subscribe(refreshOrders, user.id);        // live tracking: the bakery's updates appear instantly
+        setInterval(refreshOrders, 30000);               // safety net
+        if (user.role === 'admin') document.getElementById('admin-link').classList.remove('hidden');
 
         const placed = params.get('placed');
         if (placed) {
@@ -205,23 +210,33 @@
         btn.classList.toggle('pointer-events-none', !items.length); btn.classList.toggle('opacity-50', !items.length);
     }
 
-    /* ----- orders & tracking ----- */
+    /* ----- orders & tracking (live from Supabase) ----- */
+    let ordersCache = [], ordersLoaded = false;
+    async function refreshOrders() {
+        try { ordersCache = await Orders.mine(); ordersLoaded = true; }
+        catch (err) { console.error(err); if (!ordersLoaded) UI.toast('Could not load your orders. Please check your connection.', 'error'); }
+        updateActiveCount(); if (currentTab === 'orders') renderOrders();
+    }
     function updateActiveCount() {
-        const n = Orders.mine().filter(o => !o.startedAt || Orders.stage(o) < 4).length, b = document.getElementById('active-count');
+        const n = ordersCache.filter(o => !Orders.started(o) || Orders.stage(o) < 4).length, b = document.getElementById('active-count');
         b.textContent = n; b.classList.toggle('hidden', n === 0);
     }
     function toggleOrder(id) { openOrders.has(id) ? openOrders.delete(id) : openOrders.add(id); renderOrders(); }
-    function reportTransfer(id) { Orders.update(id, { startedAt: Date.now(), payment: { ...Orders.get(id).payment, status: 'transfer_reported' } }); UI.toast('Thanks! The bakery will verify your transfer.', 'success'); renderOrders(); }
+    async function reportTransfer(id) {
+        try { await Orders.reportTransfer(id); UI.toast('Thanks! The bakery will verify your transfer.', 'success'); await refreshOrders(); }
+        catch (err) { console.error(err); UI.toast('Could not send your confirmation. Please try again.', 'error'); }
+    }
     function renderOrders() {
-        const list = Orders.mine(), box = document.getElementById('orders-list');
+        const list = ordersCache, box = document.getElementById('orders-list');
+        if (!ordersLoaded) { box.innerHTML = `<div class="text-center py-16 text-slate-500"><i class="fa-solid fa-spinner fa-spin text-2xl text-patisserie-400"></i><p class="mt-3 text-sm">Loading your orders...</p></div>`; return; }
         if (!list.length) {
             box.innerHTML = `<div class="bg-white rounded-3xl border border-dashed border-patisserie-300 p-14 text-center"><i class="fa-solid fa-box-open text-4xl text-patisserie-300 mb-3"></i><p class="font-semibold text-slate-800">No orders yet</p><p class="text-sm text-slate-500 mb-5">Once you place an order you can track it here.</p><a href="#menu" class="inline-block bg-patisserie-800 text-white px-6 py-3 rounded-full text-sm font-semibold">Browse the menu</a></div>`; return;
         }
         if (!openOrders.size && !box.dataset.init) openOrders.add(list[0].id);
         box.dataset.init = '1';
         box.innerHTML = list.map(o => {
-            const st = Orders.stage(o), done = o.startedAt && st === 4, open = openOrders.has(o.id);
-            const badge = done ? 'bg-green-100 text-green-700' : o.startedAt ? 'bg-patisserie-100 text-patisserie-800' : 'bg-amber-100 text-amber-700';
+            const st = Orders.stage(o), started = Orders.started(o), done = started && st === 4, open = openOrders.has(o.id);
+            const badge = done ? 'bg-green-100 text-green-700' : started ? 'bg-patisserie-100 text-patisserie-800' : 'bg-amber-100 text-amber-700';
             const wa = waLink(`Hello Tima's BAKES! Order ${o.id} (${fmt(o.total)}). Status: ${Orders.statusLabel(o)}.`);
             return `<article class="bg-white rounded-3xl border ${params.get('placed') === o.id ? 'border-patisserie-600 ring-4 ring-patisserie-100' : 'border-patisserie-200'} shadow-sm overflow-hidden">
                 <button onclick="toggleOrder('${o.id}')" class="w-full text-left p-5 sm:p-6 flex flex-wrap items-center justify-between gap-3">
@@ -245,9 +260,9 @@
                     </div></div>` : ''}</article>`;
         }).join('');
     }
-    document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeCart(); closeItemModal(); } });
+        document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeCart(); closeItemModal(); } });
     UI.footer(document.getElementById('site-footer'));
-    if (user) init();
+    Auth.requireLogin().then(u => { if (!u) return; user = u; document.body.classList.remove('auth-pending'); init(); });
 </script>
 </body>
 </html>

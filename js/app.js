@@ -1,6 +1,6 @@
 /* ============================================================
-   Tima's BAKES - shared module (Phase 1: browser localStorage)
-   Phase 2: replace Auth / Cart / Orders internals with Supabase.
+   Tima's BAKES - shared module
+   Phase 2: Auth and Orders now run on Supabase; the cart stays in the browser.
    Everything the pages need lives on the globals below.
    ============================================================ */
 
@@ -9,6 +9,10 @@ tailwind.config = {
     50: '#fdf8f6', 100: '#fbe8e3', 200: '#f5d3cc', 300: '#ecb0a3', 600: '#d97757',
     700: '#b85d3f', 800: '#944b34', 900: '#7a3e2c', 950: '#411e14' } } } }
 };
+
+/* ---------- Supabase client (settings live in js/supabase-config.js) ---------- */
+const SB_READY = typeof SUPABASE_URL !== 'undefined' && typeof SUPABASE_ANON_KEY !== 'undefined' && !/YOUR_/.test(SUPABASE_URL) && typeof window.supabase !== 'undefined';
+const sb = SB_READY ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
 
 /* ---------- Business settings: edit these ---------- */
 const CONFIG = {
@@ -20,7 +24,6 @@ const CONFIG = {
   hours: ['Monday - Saturday: 7:00 AM - 7:00 PM', 'Sunday: 8:00 AM - 4:00 PM'],
   deliveryFee: 35000,                       // TZS
   freeDeliveryOver: 400000,                 // TZS
-  demoStepSeconds: 40,                      // tracking auto-advances every N seconds (demo mode)
   bank: { name: 'Your Bank Name', account: "Tima's BAKES", number: '0000000000' },
   networks: ['M-Pesa (Vodacom)', 'Mixx by Yas (Tigo Pesa)', 'Airtel Money', 'HaloPesa']
 };
@@ -83,41 +86,79 @@ document.addEventListener('click', e => {
 });
 window.addEventListener('pageshow', () => document.body.classList.remove('page-leave'));
 
-/* ---------- Auth (Phase 1: local only; passwords are salted + hashed, but this is NOT real security) ---------- */
+/* ---------- Auth (Supabase) ---------- */
 const Auth = {
-  users() { return Store.get('tb_users', []); },
-  current() { const s = Store.get('tb_session', null); return s ? (this.users().find(u => u.id === s.userId) || null) : null; },
-  async hash(pw, salt) {
-    if (window.crypto && crypto.subtle) {
-      const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(salt + pw));
-      return [...new Uint8Array(d)].map(x => x.toString(16).padStart(2, '0')).join('');
-    }
-    let h = 5381; for (const c of salt + pw) h = ((h << 5) + h + c.charCodeAt(0)) >>> 0; return 'f' + h;
+  _user: null, _ready: null,
+  ready() { return this._ready || (this._ready = this._load()); },
+  async _load() {
+    if (!sb) return null;
+    const { data } = await sb.auth.getSession();
+    await this._hydrate(data.session);
+    sb.auth.onAuthStateChange((ev, session) => {
+      if (ev === 'SIGNED_OUT') this._user = null;
+      if (ev === 'PASSWORD_RECOVERY') document.dispatchEvent(new Event('auth:recovery'));
+    });
+    return this._user;
+  },
+  async _hydrate(session) {
+    if (!session) { this._user = null; return; }
+    const u = session.user;
+    const { data: p } = await sb.from('profiles').select('full_name,phone,role').eq('id', u.id).maybeSingle();
+    const meta = u.user_metadata || {};
+    this._user = { id: u.id, email: u.email, name: (p && p.full_name) || meta.full_name || u.email, phone: (p && p.phone) || meta.phone || '', role: (p && p.role) || 'customer' };
+  },
+  current() { return this._user; },
+  redirectUrl(path) { return new URL(path, location.href).href; },
+  friendly(err) {
+    const m = (err && err.message) || 'Something went wrong. Please try again.';
+    if (/invalid login/i.test(m)) return 'Incorrect email or password.';
+    if (/not confirmed/i.test(m)) return 'Please confirm your email first. Check your inbox for the confirmation link.';
+    if (/rate limit|too many|security purposes/i.test(m)) return 'Too many attempts. Please wait a minute and try again.';
+    if (/already registered/i.test(m)) return 'An account with this email already exists. Try signing in.';
+    if (/password/i.test(m) && /weak|short|least/i.test(m)) return 'Please choose a stronger password (at least 8 characters).';
+    return m;
   },
   async signUp({ name, email, phone, password }) {
-    email = email.trim().toLowerCase();
-    const users = this.users();
-    if (users.some(u => u.email === email)) throw new Error('An account with this email already exists. Try signing in.');
-    const salt = uid();
-    const u = { id: 'u_' + uid(), name: name.trim(), email, phone: phone.trim(), salt, passHash: await this.hash(password, salt), createdAt: Date.now() };
-    users.push(u); Store.set('tb_users', users); Store.set('tb_session', { userId: u.id });
-    return u;
+    const { data, error } = await sb.auth.signUp({ email: email.trim().toLowerCase(), password,
+      options: { data: { full_name: name.trim(), phone: phone.trim() }, emailRedirectTo: this.redirectUrl('auth.html?mode=signin&confirmed=1') } });
+    if (error) throw new Error(this.friendly(error));
+    // Supabase hides duplicates when confirmation is on: the user comes back with no identities
+    if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) throw new Error('An account with this email already exists. Try signing in.');
+    if (data.session) { await this._hydrate(data.session); return { confirmed: true }; }
+    return { confirmed: false };
   },
   async signIn(email, password) {
-    email = email.trim().toLowerCase();
-    const u = this.users().find(x => x.email === email);
-    if (!u || u.passHash !== await this.hash(password, u.salt)) throw new Error('Incorrect email or password.');
-    Store.set('tb_session', { userId: u.id });
-    return u;
+    const { data, error } = await sb.auth.signInWithPassword({ email: email.trim().toLowerCase(), password });
+    if (error) { const e = new Error(this.friendly(error)); e.unconfirmed = /not confirmed/i.test(error.message); throw e; }
+    await this._hydrate(data.session);
+    return this._user;
   },
-  signOut() { localStorage.removeItem('tb_session'); Nav.go('index.html'); },
-  requireLogin() {
-    const u = this.current();
-    if (!u) {
+  async resend(email) {
+    const { error } = await sb.auth.resend({ type: 'signup', email: email.trim().toLowerCase(), options: { emailRedirectTo: this.redirectUrl('auth.html?mode=signin&confirmed=1') } });
+    if (error) throw new Error(this.friendly(error));
+  },
+  async forgot(email) {
+    const { error } = await sb.auth.resetPasswordForEmail(email.trim().toLowerCase(), { redirectTo: this.redirectUrl('auth.html?mode=reset') });
+    if (error) throw new Error(this.friendly(error));
+  },
+  async updatePassword(password) {
+    const { error } = await sb.auth.updateUser({ password });
+    if (error) throw new Error(this.friendly(error));
+  },
+  async signOut() { try { if (sb) await sb.auth.signOut(); } catch {} this._user = null; Nav.go('index.html'); },
+  async requireLogin() {
+    await this.ready();
+    if (!sb) { UI.configError(); return null; }
+    if (!this._user) {
       const here = location.pathname.split('/').pop() || 'index.html';
       location.replace('auth.html?mode=signin&next=' + encodeURIComponent(here + location.search + location.hash));
       return null;
     }
+    return this._user;
+  },
+  async requireAdmin() {
+    const u = await this.requireLogin(); if (!u) return null;
+    if (u.role !== 'admin') { location.replace('dashboard.html'); return null; }
     return u;
   }
 };
@@ -149,18 +190,43 @@ const Cart = {
   updateBadge() { const n = this.count(); $$('[data-cart-badge]').forEach(b => { b.textContent = n; b.classList.toggle('hidden', n === 0); }); }
 };
 
-/* ---------- Orders & delivery tracking ---------- */
+/* ---------- Orders & delivery tracking (Supabase) ---------- */
 const Orders = {
-  all() { return Store.get('tb_orders', []); },
-  mine() { const u = Auth.current(); return this.all().filter(o => u && o.userId === u.id).sort((a, b) => b.createdAt - a.createdAt); },
-  get(id) { return this.all().find(o => o.id === id); },
-  create(o) {
-    const all = this.all();
-    const order = { ...o, id: 'TB-' + Math.random().toString(36).slice(2, 8).toUpperCase(), createdAt: Date.now() };
-    order.startedAt = order.payment.status === 'awaiting_transfer' ? null : Date.now();
-    all.push(order); Store.set('tb_orders', all); return order;
+  norm(r) {
+    return { id: r.code, uuid: r.id, userId: r.user_id, items: r.items, subtotal: r.subtotal, fee: r.fee, total: r.total,
+      fulfilment: r.fulfilment, address: r.address || '', date: r.delivery_date, time: r.time_window, notes: r.notes || '',
+      contact: r.contact || {}, payment: { label: r.payment_method, status: r.payment_status }, status: r.status, createdAt: new Date(r.created_at).getTime() };
   },
-  update(id, patch) { const all = this.all(), o = all.find(x => x.id === id); if (o) { Object.assign(o, patch); Store.set('tb_orders', all); } return o; },
+  async mine() {
+    const u = Auth.current();
+    const { data, error } = await sb.from('orders').select('*').eq('user_id', u.id).order('created_at', { ascending: false });
+    if (error) throw error; return data.map(r => this.norm(r));
+  },
+  async everyone() {
+    const { data, error } = await sb.from('orders').select('*').order('created_at', { ascending: false }).limit(300);
+    if (error) throw error; return data.map(r => this.norm(r));
+  },
+  async create(o) {
+    for (let i = 0; i < 5; i++) {
+      const code = 'TB-' + Math.random().toString(36).slice(2, 8).toUpperCase();
+      const { data, error } = await sb.from('orders').insert({ code, items: o.items, subtotal: o.subtotal, fee: o.fee, total: o.total,
+        fulfilment: o.fulfilment, address: o.address || null, delivery_date: o.date, time_window: o.time, notes: o.notes || null,
+        contact: o.contact, payment_method: o.payment.label, payment_status: o.payment.status }).select().single();
+      if (!error) return this.norm(data);
+      if (error.code !== '23505') throw error;            // 23505 = code clash, try another
+    }
+    throw new Error('Could not generate an order reference. Please try again.');
+  },
+  async reportTransfer(code) { const { error } = await sb.rpc('report_transfer', { order_code: code }); if (error) throw error; },
+  async setStatus(uuid, status) { const { error } = await sb.from('orders').update({ status }).eq('id', uuid); if (error) throw error; },
+  async setPayment(uuid, payment_status) { const { error } = await sb.from('orders').update({ payment_status }).eq('id', uuid); if (error) throw error; },
+  /* live updates: pass a userId for a customer's own orders, or nothing for admin (all orders) */
+  subscribe(cb, userId) {
+    if (!sb) return () => {};
+    const cfg = { event: '*', schema: 'public', table: 'orders' }; if (userId) cfg.filter = 'user_id=eq.' + userId;
+    const ch = sb.channel('orders-' + (userId || 'all') + '-' + Math.random().toString(36).slice(2)).on('postgres_changes', cfg, cb).subscribe();
+    return () => sb.removeChannel(ch);
+  },
   steps(o) {
     const d = o.fulfilment === 'delivery';
     return [
@@ -173,8 +239,9 @@ const Orders = {
         : { label: 'Picked up', icon: 'fa-bag-shopping', sub: 'Enjoy every bite!' }
     ];
   },
-  stage(o) { return o.startedAt ? Math.min(4, Math.floor((Date.now() - o.startedAt) / (CONFIG.demoStepSeconds * 1000))) : 0; },
-  statusLabel(o) { return o.startedAt ? this.steps(o)[this.stage(o)].label : 'Awaiting payment'; },
+  stage(o) { return Math.max(0, Math.min(4, o.status || 0)); },
+  started(o) { return o.payment.status !== 'awaiting_transfer'; },
+  statusLabel(o) { return this.started(o) ? this.steps(o)[this.stage(o)].label : 'Awaiting payment'; },
   payLabel(o) {
     return { paid: 'Paid', awaiting_transfer: 'Awaiting bank transfer', transfer_reported: 'Transfer reported (bakery verifying)',
       pay_on_delivery: 'Pay on delivery', pay_on_pickup: 'Pay on pickup' }[o.payment.status] || o.payment.status;
@@ -198,7 +265,7 @@ const UI = {
     }).join('')}</div>`;
   },
   timeline(o) {
-    const st = Orders.stage(o), steps = Orders.steps(o), last = steps.length - 1, started = !!o.startedAt;
+    const st = Orders.stage(o), steps = Orders.steps(o), last = steps.length - 1, started = Orders.started(o);
     return `<ol class="tl">${steps.map((s, i) => {
       const done = started ? (i < st || st === last) : i < 0, cur = started ? (i === st && st !== last) : i === 0;
       const sub = done ? 'Done' : cur ? (started ? 'In progress' : 'Waiting for payment') : s.sub;
@@ -227,6 +294,13 @@ const UI = {
         </div>
         <div class="pt-4 border-t border-slate-100 flex items-center justify-between">${detail || '<span></span>'}${action}</div>
       </div></article>`;
+  },
+  configError() {
+    document.body.classList.remove('auth-pending');
+    document.body.innerHTML = `<div class="min-h-screen grid place-items-center p-6 bg-patisserie-50"><div class="max-w-md bg-white rounded-3xl border border-patisserie-200 shadow-xl p-8 text-center">
+      <i class="fa-solid fa-plug-circle-exclamation text-4xl text-patisserie-600 mb-4"></i><h1 class="font-serif text-2xl font-bold mb-2">Backend not connected yet</h1>
+      <p class="text-sm text-slate-600">Add your Supabase Project URL and anon key to <code class="bg-slate-100 px-1 rounded">js/supabase-config.js</code> (see SUPABASE_SETUP.md), then reload this page.</p>
+      <a href="index.html" class="inline-block mt-6 bg-patisserie-800 text-white px-6 py-3 rounded-full text-sm font-semibold">Back to home</a></div></div>`;
   },
   footer(el) {
     el.innerHTML = `<footer class="bg-patisserie-950 text-patisserie-100 py-14"><div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid gap-10 md:grid-cols-3">

@@ -6,12 +6,14 @@
     <title>Checkout | Tima's BAKES</title>
     <link rel="icon" href="logo.webp">
     <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="js/supabase-config.js"></script>
     <script src="js/app.js"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400..900;1,400..900&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="css/styles.css">
 </head>
-<body class="bg-patisserie-50 text-slate-800 antialiased">
+<body class="auth-pending bg-patisserie-50 text-slate-800 antialiased">
 
 <header class="bg-white/95 backdrop-blur-md border-b border-patisserie-200 shadow-sm sticky top-0 z-30">
     <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
@@ -112,7 +114,7 @@
 </div>
 
 <script>
-    const user = Auth.requireLogin();
+    let user = null;
     let placing = false, fulfil = 'delivery', method = 'card';
 
     function init() {
@@ -209,16 +211,23 @@
             mobile: [['Sending request to your phone...', v('mm-phone')], ['Waiting for approval...', 'Confirm the prompt on your phone'], ['Payment received', 'Preparing your order...']],
             bank: [['Placing your order...', 'Generating your reference']], cod: [['Placing your order...', 'Almost done']] }[method];
         await showProcessing(steps);
-        const order = Orders.create({ userId: user.id, items: Cart.items(), subtotal: t.sub, fee: t.fee, total: t.total, fulfilment: fulfil,
+        let order;
+        try { order = await Orders.create({ items: Cart.items(), subtotal: t.sub, fee: t.fee, total: t.total, fulfilment: fulfil,
             address: fulfil === 'delivery' ? v('k-address') : '', date: v('k-date'), time: v('k-time'), notes: v('k-notes'),
             contact: { name: v('k-name'), phone: v('k-phone'), email: v('k-email') }, payment: { method, label: labels[method], status } });
+        } catch (err) {
+            console.error(err);
+            const ov = document.getElementById('processing'); ov.classList.add('hidden'); ov.classList.remove('flex');
+            placing = false; document.getElementById('pay-btn').disabled = false;
+            return UI.toast('We could not place your order: ' + (err.message || 'please try again') + '. You have not been charged.', 'error');
+        }
         Cart.clear();
         document.getElementById('spinner').classList.add('hidden'); document.getElementById('done-icon').classList.remove('hidden');
         document.getElementById('proc-title').textContent = 'Order placed!'; document.getElementById('proc-sub').textContent = `Taking you to your tracking page (${order.id})...`;
         setTimeout(() => Nav.go('dashboard.html?placed=' + order.id + '#orders'), 1100);
     });
 
-    if (user) init();
+    Auth.requireLogin().then(u => { if (!u) return; user = u; document.body.classList.remove('auth-pending'); init(); });
 </script>
 </body>
 </html>
