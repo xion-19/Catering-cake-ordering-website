@@ -28,7 +28,7 @@
                 <a href="#menu" class="hover:text-patisserie-700 transition">Best sellers</a>
                 <a href="#how" class="hover:text-patisserie-700 transition">How it works</a>
                 <a href="#gallery" class="hover:text-patisserie-700 transition">Gallery</a>
-                <a href="#reviews" class="hover:text-patisserie-700 transition">Reviews</a>
+                <a id="nav-reviews" href="#reviews" class="hidden hover:text-patisserie-700 transition">Reviews</a>
             </nav>
             <div class="flex items-center gap-3">
                 <a data-signin href="auth.html?mode=signin" class="hidden sm:inline text-sm font-semibold text-patisserie-800 hover:text-patisserie-900">Sign in</a>
@@ -104,13 +104,12 @@
     </section>
 
     <!-- Reviews -->
-    <section id="reviews" class="py-20 bg-white border-y border-patisserie-200">
+    <section id="reviews" class="hidden py-20 bg-white border-y border-patisserie-200">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div class="text-center max-w-2xl mx-auto mb-12 reveal">
                 <span class="text-xs font-bold uppercase tracking-widest text-patisserie-700">Sweet words</span>
                 <h2 class="text-3xl sm:text-4xl font-bold text-slate-900 mt-2">Loved at every celebration</h2>
             </div>
-            <!-- Sample reviews: replace with real customer quotes before launch -->
             <div class="grid md:grid-cols-3 gap-6" id="review-grid"></div>
         </div>
     </section>
@@ -128,8 +127,12 @@
     <div id="site-footer"></div>
 
     <script>
-        document.getElementById('promo').textContent = `Free delivery on orders over ${fmt(CONFIG.freeDeliveryOver)} | Baked fresh daily`;
-        document.getElementById('product-grid').innerHTML = PRODUCTS.map(p => UI.productCard(p, 'landing')).join('');
+        function renderMenuAndPromo() {
+            document.getElementById('promo').textContent = `Free delivery on orders over ${fmt(CONFIG.freeDeliveryOver)} | Baked fresh daily`;
+            document.getElementById('product-grid').innerHTML = PRODUCTS.map(p => UI.productCard(p, 'landing')).join('');
+            UI.reveal();
+        }
+        Catalog.load().then(renderMenuAndPromo);          // prices come from the server; built-in menu is the fallback
         document.getElementById('steps').innerHTML = [
             ['fa-user-plus', 'Create your account', 'Sign up free and get your own private ordering space.'],
             ['fa-cart-shopping', 'Choose or describe', 'Add favourites to your cart or describe your dream cake in your own words.'],
@@ -142,13 +145,16 @@
             '1535141192574-5d4897c13136', '1555507036-ab1f4038808a', '1569864358642-9d1684040f43',
             '1606313564200-e75d5e30476c', '1509440159596-0249088772ff', '1588195538326-c5b1e9f80a1b'
         ].map((id, i) => `<div class="reveal overflow-hidden rounded-3xl ${i === 0 ? 'row-span-2' : ''} group"><img loading="lazy" src="https://images.unsplash.com/photo-${id}?auto=format&fit=crop&q=80&w=700" alt="Tima's BAKES creation ${i + 1}" class="w-full h-full min-h-[10rem] object-cover group-hover:scale-110 transition-transform duration-700"></div>`).join('');
-        document.getElementById('review-grid').innerHTML = [
-            ['Amina K.', 'Birthday cake', 'The cake looked exactly like the picture in my head, and it tasted even better. Guests kept asking where it came from!'],
-            ['Daniel M.', 'Office catering', 'Our dessert platter arrived on time and spotless. Tracking the delivery made planning the event stress-free.'],
-            ['Neema S.', 'Wedding tier', 'From describing the design to the final delivery, everything was smooth. Truly a showstopper at our wedding.']
-        ].map(([n, o, q], i) => `<figure class="reveal bg-patisserie-50 rounded-3xl p-7 border border-patisserie-200" style="transition-delay:${i * 90}ms">
-            <div class="text-amber-400 text-sm mb-3">${'<i class="fa-solid fa-star"></i>'.repeat(5)}</div><blockquote class="text-slate-700 leading-relaxed">"${q}"</blockquote>
-            <figcaption class="mt-5 text-sm"><span class="font-bold text-slate-900">${n}</span> <span class="text-slate-500">| ${o}</span></figcaption></figure>`).join('');
+        // Real, approved customer reviews only. The section stays hidden until there is at least one.
+        Reviews.approved(6).then(list => {
+            if (!list.length) return;
+            document.getElementById('review-grid').innerHTML = list.map((r, i) => `<figure class="reveal bg-patisserie-50 rounded-3xl p-7 border border-patisserie-200" style="transition-delay:${i * 90}ms">
+                <div class="text-amber-400 text-sm mb-3">${'<i class="fa-solid fa-star"></i>'.repeat(r.rating)}${'<i class="fa-regular fa-star"></i>'.repeat(5 - r.rating)}</div>
+                <blockquote class="text-slate-700 leading-relaxed">"${esc(r.comment)}"</blockquote>
+                <figcaption class="mt-5 text-sm font-bold text-slate-900">${esc(r.display_name)}</figcaption></figure>`).join('');
+            document.getElementById('reviews').classList.remove('hidden'); document.getElementById('nav-reviews').classList.remove('hidden');
+            UI.reveal();
+        });
         UI.footer(document.getElementById('site-footer'));
         UI.reveal();
 
