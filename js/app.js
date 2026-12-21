@@ -22,9 +22,10 @@ const CONFIG = {
   email: 'orders@timasbakes.com',
   address: 'Your bakery street address, City',
   hours: ['Monday - Saturday: 7:00 AM - 7:00 PM', 'Sunday: 8:00 AM - 4:00 PM'],
-  deliveryFee: 35000,                       // TZS
+  deliveryFee: 35000,                       // TZS (the live value comes from the server's settings table)
   freeDeliveryOver: 400000,                 // TZS
   bank: { name: 'Your Bank Name', account: "Tima's BAKES", number: '0000000000' },
+  customLeadDays: 3, normalLeadDays: 1,
   networks: ['M-Pesa (Vodacom)', 'Mixx by Yas (Tigo Pesa)', 'Airtel Money', 'HaloPesa']
 };
 
@@ -50,13 +51,39 @@ const PRODUCTS = [
     description: 'Uji ceremonial grade matcha sponge infused with bright citrus yuzu cream and white chocolate pearls.' }
 ];
 const CUSTOM_SIZES = [
-  { label: 'Small gathering (10-15 guests)', price: 215000 },
-  { label: 'Medium celebration (20-30 guests)', price: 350000 },
-  { label: 'Large party (40-60 guests)', price: 625000 },
-  { label: 'Grand event / wedding (75+ guests)', price: 950000 },
-  { label: 'Assorted pastry catering platter', price: 300000 }
+  { id: 1, label: 'Small gathering (10-15 guests)', price: 215000 },
+  { id: 2, label: 'Medium celebration (20-30 guests)', price: 350000 },
+  { id: 3, label: 'Large party (40-60 guests)', price: 625000 },
+  { id: 4, label: 'Grand event / wedding (75+ guests)', price: 950000 },
+  { id: 5, label: 'Assorted pastry catering platter', price: 300000 }
 ];
 const TIME_SLOTS = ['Morning (9:00 AM - 12:00 PM)', 'Early Afternoon (12:00 PM - 3:00 PM)', 'Late Afternoon (3:00 PM - 6:00 PM)'];
+
+/* ---------- Live menu & prices from the server (falls back to the built-in menu above if unreachable) ---------- */
+const Catalog = {
+  _p: null,
+  load() {
+    return this._p || (this._p = (async () => {
+      if (!sb) return false;
+      try {
+        const [p, c, st] = await Promise.all([
+          sb.from('products').select('*').eq('active', true).order('sort').order('id'),
+          sb.from('custom_sizes').select('*').eq('active', true).order('sort').order('id'),
+          sb.from('settings').select('*')]);
+        const err = p.error || c.error || st.error; if (err) throw err;
+        if (p.data.length) { PRODUCTS.length = 0; PRODUCTS.push(...p.data.map(r => ({ id: r.id, name: r.name, category: r.category, price: r.price, servings: r.servings, image: r.image, description: r.description }))); }
+        if (c.data.length) { CUSTOM_SIZES.length = 0; CUSTOM_SIZES.push(...c.data.map(r => ({ id: r.id, label: r.label, price: r.price }))); }
+        const set = Object.fromEntries(st.data.map(r => [r.key, r.value]));
+        if (set.delivery_fee != null) CONFIG.deliveryFee = set.delivery_fee;
+        if (set.free_delivery_over != null) CONFIG.freeDeliveryOver = set.free_delivery_over;
+        if (set.custom_lead_days != null) CONFIG.customLeadDays = set.custom_lead_days;
+        if (set.normal_lead_days != null) CONFIG.normalLeadDays = set.normal_lead_days;
+        return true;
+      } catch (e) { console.warn('Using the built-in menu (could not load it from the server):', e); return false; }
+    })());
+  },
+  reload() { this._p = null; return this.load(); }
+};
 
 /* ---------- Helpers ---------- */
 const $ = (s, r = document) => r.querySelector(s);
@@ -68,6 +95,7 @@ const Store = {
   get(k, d) { try { const v = JSON.parse(localStorage.getItem(k)); return v ?? d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { UI.toast('Your browser blocked saving data.', 'error'); } }
 };
+const waPhone = p => { const d = String(p || '').replace(/\D/g, ''); return d.startsWith('0') ? '255' + d.slice(1) : d; };   // Tanzania numbers
 const waLink = msg => `https://wa.me/${CONFIG.whatsapp}?text=${encodeURIComponent(msg)}`;
 const safeNext = n => (n && /^[a-z]+\.html(\?[\w=&%.-]*)?(#[\w-]*)?$/i.test(n) ? n : 'dashboard.html');
 const minDate = days => { const d = new Date(); d.setDate(d.getDate() + days); return d.toISOString().split('T')[0]; };
@@ -175,14 +203,26 @@ const Cart = {
     else items.push({ key: 'p' + id, type: 'product', id, name: p.name, price: p.price, image: p.image, note: p.servings, qty });
     this.save(items); UI.toast(`${p.name} added to cart`, 'success');
   },
-  addCustom({ occasion, size, price, description }) {
+  addCustom({ occasion, size, sizeId, price, description }) {
     const items = this.items();
-    items.push({ key: 'c' + uid(), type: 'custom', name: `Custom order: ${occasion}`, price, qty: 1, note: size, description });
+    items.push({ key: 'c' + uid(), type: 'custom', name: `Custom order: ${occasion}`, occasion, sizeId, price, qty: 1, note: size, description });
     this.save(items); UI.toast('Custom order added to cart', 'success');
   },
   setQty(key, q) { const items = this.items(); const l = items.find(i => i.key === key); if (!l) return; if (q <= 0) return this.remove(key); l.qty = Math.min(q, 99); this.save(items); },
   remove(key) { this.save(this.items().filter(i => i.key !== key)); },
   clear() { this.save([]); },
+  /* Make cart lines match the current server prices (display only: the server re-prices the order itself) */
+  reprice() {
+    const before = this.items(), after = before.map(i => {
+      if (i.type === 'product') { const p = PRODUCTS.find(x => x.id === i.id); return p ? { ...i, name: p.name, price: p.price, image: p.image, note: p.servings } : null; }
+      const sz = CUSTOM_SIZES.find(x => x.id === i.sizeId) || CUSTOM_SIZES.find(x => x.label === i.note);
+      return sz ? { ...i, sizeId: sz.id, note: sz.label, price: sz.price } : null;
+    }).filter(Boolean);
+    if (JSON.stringify(before) !== JSON.stringify(after)) {
+      this.save(after);
+      if (after.length < before.length) UI.toast('Some items are no longer available and were removed from your cart.', 'info');
+    }
+  },
   count() { return this.items().reduce((n, i) => n + i.qty, 0); },
   subtotal() { return this.items().reduce((s, i) => s + i.price * i.qty, 0); },
   fee(subtotal, fulfilment) { return fulfilment === 'delivery' && subtotal > 0 && subtotal < CONFIG.freeDeliveryOver ? CONFIG.deliveryFee : 0; },
@@ -207,16 +247,15 @@ const Orders = {
     if (error) throw error; return data.map(r => this.norm(r));
   },
   async create(o) {
-    for (let i = 0; i < 5; i++) {
-      const code = 'TB-' + Math.random().toString(36).slice(2, 8).toUpperCase();
-      const { data, error } = await sb.from('orders').insert({ code, items: o.items, subtotal: o.subtotal, fee: o.fee, total: o.total,
-        fulfilment: o.fulfilment, address: o.address || null, delivery_date: o.date, time_window: o.time, notes: o.notes || null,
-        contact: o.contact, payment_method: o.payment.label, payment_status: o.payment.status }).select().single();
-      if (!error) return this.norm(data);
-      if (error.code !== '23505') throw error;            // 23505 = code clash, try another
-    }
-    throw new Error('Could not generate an order reference. Please try again.');
+    const items = o.items.map(i => i.type === 'custom'
+      ? { type: 'custom', sizeId: i.sizeId ?? (CUSTOM_SIZES.find(x => x.label === i.note) || {}).id, occasion: i.occasion || 'Custom', description: i.description }
+      : { type: 'product', id: i.id, qty: i.qty });
+    const { data, error } = await sb.rpc('place_order', { p_items: items, p_fulfilment: o.fulfilment, p_address: o.address || null,
+      p_date: o.date, p_time: o.time, p_notes: o.notes || null, p_contact: o.contact, p_method: o.method, p_network: o.network || null });
+    if (error) throw new Error(error.message || 'Could not place your order.');
+    return this.norm(data);
   },
+  async byCode(code) { const { data, error } = await sb.from('orders').select('*').eq('code', code).maybeSingle(); if (error) throw error; return data ? this.norm(data) : null; },
   async reportTransfer(code) { const { error } = await sb.rpc('report_transfer', { order_code: code }); if (error) throw error; },
   async setStatus(uuid, status) { const { error } = await sb.from('orders').update({ status }).eq('id', uuid); if (error) throw error; },
   async setPayment(uuid, payment_status) { const { error } = await sb.from('orders').update({ payment_status }).eq('id', uuid); if (error) throw error; },
@@ -240,12 +279,51 @@ const Orders = {
     ];
   },
   stage(o) { return Math.max(0, Math.min(4, o.status || 0)); },
-  started(o) { return o.payment.status !== 'awaiting_transfer'; },
+  started(o) { return !['awaiting_transfer', 'pending_payment'].includes(o.payment.status); },
   statusLabel(o) { return this.started(o) ? this.steps(o)[this.stage(o)].label : 'Awaiting payment'; },
   payLabel(o) {
-    return { paid: 'Paid', awaiting_transfer: 'Awaiting bank transfer', transfer_reported: 'Transfer reported (bakery verifying)',
+    return { paid: 'Paid', pending_payment: 'Payment pending', awaiting_transfer: 'Awaiting bank transfer', transfer_reported: 'Transfer reported (bakery verifying)',
       pay_on_delivery: 'Pay on delivery', pay_on_pickup: 'Pay on pickup' }[o.payment.status] || o.payment.status;
   }
+};
+
+/* ---------- Payments (Flutterwave, through Supabase Edge Functions) ---------- */
+const Payments = {
+  async start({ code, method, network, phone }) {
+    const { data, error } = await sb.functions.invoke('create-payment', { body: { code, method, network, phone } });
+    if (error) {
+      let msg = 'We could not start the payment. Please try again.';
+      try { const j = await error.context.json(); if (j && j.error) msg = j.error; } catch {}
+      throw new Error(msg);
+    }
+    return data;
+  },
+  async waitForPaid(code, ms = 120000) {        // poll until the webhook marks the order paid
+    const end = Date.now() + ms;
+    while (Date.now() < end) {
+      await new Promise(r => setTimeout(r, 4000));
+      try { const o = await Orders.byCode(code); if (o && o.payment.status === 'paid') return true; } catch {}
+    }
+    return false;
+  }
+};
+
+/* ---------- Reviews ---------- */
+const Reviews = {
+  async approved(limit = 6) {
+    if (!sb) return [];
+    const { data, error } = await sb.from('reviews').select('display_name,rating,comment,created_at').eq('approved', true).order('created_at', { ascending: false }).limit(limit);
+    return error ? [] : data;
+  },
+  async mine() { const { data, error } = await sb.from('reviews').select('*').eq('user_id', Auth.current().id); if (error) throw error; return data; },
+  async add(orderUuid, rating, comment) {
+    const parts = Auth.current().name.trim().split(/\s+/), name = parts.length > 1 ? parts[0] + ' ' + parts[parts.length - 1][0] + '.' : parts[0];
+    const { error } = await sb.from('reviews').insert({ order_id: orderUuid, display_name: name.slice(0, 40), rating, comment });
+    if (error) throw new Error(/duplicate|unique/i.test(error.message) ? 'You have already reviewed this order.' : 'Could not save your review. Please try again.');
+  },
+  async all() { const { data, error } = await sb.from('reviews').select('*').order('created_at', { ascending: false }); if (error) throw error; return data; },
+  async setApproved(id, approved) { const { error } = await sb.from('reviews').update({ approved }).eq('id', id); if (error) throw error; },
+  async remove(id) { const { error } = await sb.from('reviews').delete().eq('id', id); if (error) throw error; }
 };
 
 /* ---------- UI helpers ---------- */
@@ -286,7 +364,6 @@ const UI = {
         <div>
           <div class="flex items-center justify-between text-xs text-slate-500 mb-1">
             <span class="uppercase tracking-wider font-semibold text-patisserie-700">${p.category}</span>
-            <span><i class="fa-solid fa-star text-amber-400"></i> ${p.rating} (${p.reviews})</span>
           </div>
           <h3 class="font-serif text-xl font-bold text-slate-900">${esc(p.name)}</h3>
           <p class="text-xs text-patisserie-600 font-medium mt-0.5">${esc(p.servings)}</p>

@@ -97,6 +97,21 @@
     </aside>
 </div>
 
+<!-- Pay now modal -->
+<div id="pay-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4">
+    <div class="absolute inset-0 bg-slate-900/60 backdrop-blur-sm" onclick="closePay()"></div>
+    <div class="relative bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 shadow-2xl space-y-4">
+        <h2 class="font-serif text-2xl font-bold text-slate-900">Pay for order <span id="pay-code"></span></h2>
+        <p class="text-sm text-slate-600">Total: <b id="pay-total"></b></p>
+        <div class="grid grid-cols-2 gap-3">
+            <label class="pay-card selected" id="pm-card"><input type="radio" name="pm" value="card" class="sr-only" checked><p class="font-semibold text-sm"><i class="fa-solid fa-credit-card text-patisserie-700 mr-1"></i>Card</p></label>
+            <label class="pay-card" id="pm-mobile"><input type="radio" name="pm" value="mobile" class="sr-only"><p class="font-semibold text-sm"><i class="fa-solid fa-mobile-screen text-patisserie-700 mr-1"></i>Mobile money</p></label>
+        </div>
+        <div id="pm-mobile-fields" class="hidden space-y-3"><select id="pm-net" class="field"></select><input id="pm-phone" type="tel" class="field" placeholder="07XX XXX XXX"></div>
+        <button id="pay-go" onclick="confirmPay()" class="w-full bg-patisserie-800 hover:bg-patisserie-900 text-white py-3.5 rounded-xl font-semibold disabled:opacity-60">Continue to payment</button>
+    </div>
+</div>
+
 <!-- Product modal -->
 <div id="item-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4">
     <div class="absolute inset-0 bg-slate-900/60 backdrop-blur-sm" onclick="closeItemModal()"></div>
@@ -108,8 +123,11 @@
     const params = new URLSearchParams(location.search);
     let currentFilter = 'all';
     const openOrders = new Set();
+    let placedCode = '', myReviews = [];
+    const reviewDraft = {};
 
-    function init() {
+    async function init() {
+        if (await Catalog.load()) Cart.reprice();
         document.getElementById('hello').textContent = `Hello, ${user.name.split(' ')[0]}!`;
         document.getElementById('avatar').textContent = user.name.trim()[0].toUpperCase();
         document.getElementById('c-size').innerHTML = CUSTOM_SIZES.map((s, i) => `<option value="${i}">${s.label}</option>`).join('');
@@ -123,13 +141,19 @@
         setInterval(refreshOrders, 30000);               // safety net
         if (user.role === 'admin') document.getElementById('admin-link').classList.remove('hidden');
 
-        const placed = params.get('placed');
-        if (placed) {
-            openOrders.add(placed);
-            UI.toast('Payment received! Your order is now being prepared.', 'success');
-            history.replaceState(null, '', 'dashboard.html#orders');
-            route();
-        }
+        const placed = params.get('placed') || (params.get('tx_ref') || '').split('_')[0];
+        if (placed) handlePlaced(placed, params.get('status'));
+    }
+    async function handlePlaced(code, status) {
+        placedCode = code; openOrders.add(code);
+        history.replaceState(null, '', 'dashboard.html#orders'); route();
+        await refreshOrders();
+        const o = ordersCache.find(x => x.id === code); if (!o) return;
+        if (status === 'cancelled') return UI.toast('Payment was cancelled. You can try again from your order below.', 'info');
+        if (o.payment.status === 'paid') UI.toast('Payment received! Your order is now being prepared.', 'success');
+        else if (o.payment.status === 'pending_payment') { UI.toast('We are confirming your payment. This page updates automatically.', 'info'); setTimeout(refreshOrders, 6000); setTimeout(refreshOrders, 15000); }
+        else if (o.payment.status === 'awaiting_transfer') UI.toast('Order placed. Please complete your bank transfer.', 'success');
+        else UI.toast('Order placed!', 'success');
     }
 
     /* ----- tab routing (hash based, so moving between sections is instant & smooth) ----- */
@@ -173,7 +197,7 @@
             <h2 class="font-serif text-2xl font-bold text-slate-900 mt-3">${esc(p.name)}</h2>
             <p class="text-xs text-patisserie-700 font-semibold mt-1">${esc(p.servings)}</p>
             <p class="text-slate-600 text-sm leading-relaxed mt-3">${esc(p.description)}</p>
-            <div class="pt-5 mt-5 border-t flex items-center justify-between gap-3"><span class="text-sm text-slate-700"><i class="fa-solid fa-star text-amber-400"></i> ${p.rating} (${p.reviews} reviews)</span>
+            <div class="pt-5 mt-5 border-t flex items-center justify-between gap-3"><span></span>
                 <button onclick="Cart.addProduct(${p.id}); closeItemModal(); openCart();" class="bg-patisserie-800 hover:bg-patisserie-900 text-white px-6 py-3 rounded-xl font-semibold text-sm shadow-md transition"><i class="fa-solid fa-bag-shopping mr-1"></i> Add to order</button></div>`;
         const m = document.getElementById('item-modal'); m.classList.remove('hidden'); m.classList.add('flex');
     }
@@ -186,7 +210,7 @@
         const desc = document.getElementById('c-desc').value.trim();
         if (desc.length < 15) return UI.toast('Please describe your creation in a little more detail (at least 15 characters).', 'error');
         const size = CUSTOM_SIZES[+document.getElementById('c-size').value];
-        Cart.addCustom({ occasion: document.getElementById('c-occasion').value, size: size.label, price: size.price, description: desc });
+        Cart.addCustom({ occasion: document.getElementById('c-occasion').value, size: size.label, sizeId: size.id, price: size.price, description: desc });
         e.target.reset(); updateCustomPrice(); openCart();
     });
 
@@ -213,7 +237,7 @@
     /* ----- orders & tracking (live from Supabase) ----- */
     let ordersCache = [], ordersLoaded = false;
     async function refreshOrders() {
-        try { ordersCache = await Orders.mine(); ordersLoaded = true; }
+        try { ordersCache = await Orders.mine(); ordersLoaded = true; try { myReviews = await Reviews.mine(); } catch {} }
         catch (err) { console.error(err); if (!ordersLoaded) UI.toast('Could not load your orders. Please check your connection.', 'error'); }
         updateActiveCount(); if (currentTab === 'orders') renderOrders();
     }
@@ -221,12 +245,63 @@
         const n = ordersCache.filter(o => !Orders.started(o) || Orders.stage(o) < 4).length, b = document.getElementById('active-count');
         b.textContent = n; b.classList.toggle('hidden', n === 0);
     }
+    function reviewBlock(o) {
+        const r = myReviews.find(x => x.order_id === o.uuid);
+        if (r) return `<div class="rounded-2xl bg-green-50 border border-green-200 p-4 text-sm"><p class="font-semibold text-green-800">Thanks for your review!</p><p class="text-xs text-green-700">${r.approved ? 'It is now shown on our homepage.' : 'It will appear on our homepage once the bakery approves it.'}</p></div>`;
+        if (['awaiting_transfer', 'pending_payment', 'transfer_reported'].includes(o.payment.status)) return '';
+        const d = reviewDraft[o.id] || { rating: 0, text: '' };
+        return `<div class="rounded-2xl bg-patisserie-50 border border-patisserie-200 p-4 space-y-2"><p class="font-semibold text-patisserie-900">How was your order?</p>
+            <div class="flex gap-1 text-2xl">${[1, 2, 3, 4, 5].map(n => `<button type="button" onclick="setRating('${o.id}',${n})" class="${n <= d.rating ? 'text-amber-400' : 'text-slate-300'} hover:text-amber-400" aria-label="${n} stars"><i class="fa-solid fa-star"></i></button>`).join('')}</div>
+            <textarea data-review rows="3" maxlength="600" oninput="setReviewText('${o.id}', this.value)" class="field text-sm" placeholder="Tell others about the taste, look and delivery (at least 10 characters)">${esc(d.text)}</textarea>
+            <button onclick="submitReview('${o.id}')" class="bg-patisserie-800 hover:bg-patisserie-900 text-white px-4 py-2 rounded-lg text-xs font-semibold">Submit review</button></div>`;
+    }
+    function setRating(id, n) { (reviewDraft[id] = reviewDraft[id] || { rating: 0, text: '' }).rating = n; renderOrders(); }
+    function setReviewText(id, v) { (reviewDraft[id] = reviewDraft[id] || { rating: 0, text: '' }).text = v; }
+    async function submitReview(id) {
+        const o = ordersCache.find(x => x.id === id), d = reviewDraft[id] || { rating: 0, text: '' };
+        if (!d.rating) return UI.toast('Please choose a star rating.', 'error');
+        if (d.text.trim().length < 10) return UI.toast('Please write at least 10 characters.', 'error');
+        try { await Reviews.add(o.uuid, d.rating, d.text.trim()); delete reviewDraft[id]; UI.toast('Thank you! Your review was sent for approval.', 'success'); await refreshOrders(); }
+        catch (err) { UI.toast(err.message, 'error'); }
+    }
+
+    /* ----- pay for an order that is still waiting for payment ----- */
+    let payCode = null;
+    function openPay(code) {
+        const o = ordersCache.find(x => x.id === code); if (!o) return; payCode = code;
+        document.getElementById('pay-code').textContent = code; document.getElementById('pay-total').textContent = fmt(o.total);
+        document.getElementById('pm-net').innerHTML = CONFIG.networks.map(n => `<option>${esc(n)}</option>`).join('');
+        document.getElementById('pm-phone').value = user.phone || '';
+        const m = document.getElementById('pay-modal'); m.classList.remove('hidden'); m.classList.add('flex'); syncPm();
+    }
+    function closePay() { const m = document.getElementById('pay-modal'); m.classList.add('hidden'); m.classList.remove('flex'); }
+    function syncPm() {
+        const v = document.querySelector('input[name=pm]:checked').value;
+        ['card', 'mobile'].forEach(k => document.getElementById('pm-' + k).classList.toggle('selected', k === v));
+        document.getElementById('pm-mobile-fields').classList.toggle('hidden', v !== 'mobile');
+    }
+    document.querySelectorAll('input[name=pm]').forEach(r => r.addEventListener('change', syncPm));
+    async function confirmPay() {
+        const method = document.querySelector('input[name=pm]:checked').value, btn = document.getElementById('pay-go');
+        const phone = document.getElementById('pm-phone').value, network = document.getElementById('pm-net').value, code = payCode;
+        if (method === 'mobile' && phone.replace(/\D/g, '').length < 9) return UI.toast('Please enter your mobile money number.', 'error');
+        btn.disabled = true; btn.textContent = 'Please wait...';
+        try {
+            const r = await Payments.start({ code, method, network, phone });
+            if (method === 'card') { location.href = r.link; return; }
+            closePay(); UI.toast('Approve the payment on your phone (enter your PIN).', 'info');
+            Payments.waitForPaid(code).then(ok => { refreshOrders(); if (ok) UI.toast('Payment received. Thank you!', 'success'); });
+        } catch (err) { UI.toast(err.message, 'error'); }
+        btn.disabled = false; btn.textContent = 'Continue to payment';
+    }
+
     function toggleOrder(id) { openOrders.has(id) ? openOrders.delete(id) : openOrders.add(id); renderOrders(); }
     async function reportTransfer(id) {
         try { await Orders.reportTransfer(id); UI.toast('Thanks! The bakery will verify your transfer.', 'success'); await refreshOrders(); }
         catch (err) { console.error(err); UI.toast('Could not send your confirmation. Please try again.', 'error'); }
     }
     function renderOrders() {
+        if (document.activeElement && document.activeElement.matches && document.activeElement.matches('textarea[data-review]')) return;   // don't wipe a review being typed
         const list = ordersCache, box = document.getElementById('orders-list');
         if (!ordersLoaded) { box.innerHTML = `<div class="text-center py-16 text-slate-500"><i class="fa-solid fa-spinner fa-spin text-2xl text-patisserie-400"></i><p class="mt-3 text-sm">Loading your orders...</p></div>`; return; }
         if (!list.length) {
@@ -238,7 +313,7 @@
             const st = Orders.stage(o), started = Orders.started(o), done = started && st === 4, open = openOrders.has(o.id);
             const badge = done ? 'bg-green-100 text-green-700' : started ? 'bg-patisserie-100 text-patisserie-800' : 'bg-amber-100 text-amber-700';
             const wa = waLink(`Hello Tima's BAKES! Order ${o.id} (${fmt(o.total)}). Status: ${Orders.statusLabel(o)}.`);
-            return `<article class="bg-white rounded-3xl border ${params.get('placed') === o.id ? 'border-patisserie-600 ring-4 ring-patisserie-100' : 'border-patisserie-200'} shadow-sm overflow-hidden">
+            return `<article class="bg-white rounded-3xl border ${placedCode === o.id ? 'border-patisserie-600 ring-4 ring-patisserie-100' : 'border-patisserie-200'} shadow-sm overflow-hidden">
                 <button onclick="toggleOrder('${o.id}')" class="w-full text-left p-5 sm:p-6 flex flex-wrap items-center justify-between gap-3">
                     <div><p class="font-serif text-lg font-bold text-slate-900">Order ${o.id}</p><p class="text-xs text-slate-500">${new Date(o.createdAt).toLocaleString()} | ${o.items.reduce((n, i) => n + i.qty, 0)} item(s) | ${fmt(o.total)}</p></div>
                     <div class="flex items-center gap-3"><span class="text-xs font-bold px-3 py-1 rounded-full ${badge}">${Orders.statusLabel(o)}</span><i class="fa-solid fa-chevron-${open ? 'up' : 'down'} text-slate-400"></i></div></button>
@@ -252,15 +327,17 @@
                         <p><span class="text-slate-500">${o.fulfilment === 'delivery' ? 'Delivery to' : 'Pickup at'}:</span> ${esc(o.fulfilment === 'delivery' ? o.address : CONFIG.address)}</p>
                         <p><span class="text-slate-500">When:</span> ${esc(o.date)}, ${esc(o.time)}</p>
                         <p><span class="text-slate-500">Payment:</span> ${esc(o.payment.label)} | <span class="font-semibold">${Orders.payLabel(o)}</span></p>
+                        ${o.payment.status === 'pending_payment' ? `<div class="rounded-2xl bg-amber-50 border border-amber-200 p-4"><p class="font-semibold text-amber-800 mb-1">Payment not completed yet</p><p class="text-amber-900 text-xs mb-3">Your order is saved. Finish paying so we can start preparing it.</p><button onclick="openPay('${o.id}')" class="bg-patisserie-800 hover:bg-patisserie-900 text-white px-4 py-2 rounded-lg text-xs font-semibold">Pay ${fmt(o.total)} now</button></div>` : ''}
                         ${o.payment.status === 'awaiting_transfer' ? `<div class="rounded-2xl bg-amber-50 border border-amber-200 p-4"><p class="font-semibold text-amber-800 mb-1">Complete your bank transfer</p>
                             <p class="text-amber-900">${esc(CONFIG.bank.name)}<br>Account name: ${esc(CONFIG.bank.account)}<br>Account no: ${esc(CONFIG.bank.number)}<br>Reference: <b>${o.id}</b><br>Amount: <b>${fmt(o.total)}</b></p>
                             <button onclick="reportTransfer('${o.id}')" class="mt-3 bg-amber-600 hover:bg-amber-700 text-white px-4 py-2 rounded-lg text-xs font-semibold">I've made the transfer</button></div>` : ''}
                         ${o.items.some(i => i.description) ? `<p class="text-xs text-slate-500">Custom items: the bakery will confirm the final quote with you.</p>` : ''}
+                        ${done ? reviewBlock(o) : ''}
                         <a href="${wa}" target="_blank" rel="noopener" class="inline-flex items-center gap-2 bg-green-600 hover:bg-green-700 text-white px-4 py-2.5 rounded-xl text-xs font-semibold"><i class="fa-brands fa-whatsapp text-base"></i> Message the bakery</a>
                     </div></div>` : ''}</article>`;
         }).join('');
     }
-        document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeCart(); closeItemModal(); } });
+        document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeCart(); closeItemModal(); closePay(); } });
     UI.footer(document.getElementById('site-footer'));
     Auth.requireLogin().then(u => { if (!u) return; user = u; document.body.classList.remove('auth-pending'); init(); });
 </script>

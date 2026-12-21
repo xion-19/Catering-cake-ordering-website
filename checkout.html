@@ -64,18 +64,11 @@
                 </div>
 
                 <div class="mt-6" id="pay-panels">
-                    <div data-panel="card" class="space-y-4">
-                        <div><label class="block text-sm font-semibold mb-1.5" for="cc-name">Name on card</label><input id="cc-name" class="field" autocomplete="cc-name"></div>
-                        <div><label class="block text-sm font-semibold mb-1.5" for="cc-num">Card number</label><input id="cc-num" class="field" inputmode="numeric" autocomplete="cc-number" placeholder="4242 4242 4242 4242"></div>
-                        <div class="grid grid-cols-2 gap-4">
-                            <div><label class="block text-sm font-semibold mb-1.5" for="cc-exp">Expiry (MM/YY)</label><input id="cc-exp" class="field" inputmode="numeric" autocomplete="cc-exp" placeholder="08/29" maxlength="5"></div>
-                            <div><label class="block text-sm font-semibold mb-1.5" for="cc-cvc">CVC</label><input id="cc-cvc" class="field" inputmode="numeric" autocomplete="cc-csc" placeholder="123" maxlength="4"></div></div>
-                        <p class="text-xs text-slate-500"><i class="fa-solid fa-circle-info"></i> Demo mode: no real charge is made and card details are never saved. Use 4242 4242 4242 4242 with any future expiry.</p>
-                    </div>
+                    <div data-panel="card" class="rounded-2xl bg-patisserie-50 border border-patisserie-200 p-5 text-sm"><p><i class="fa-solid fa-shield-halved text-green-600 mr-1"></i> You will be taken to Flutterwave's secure payment page to enter your card details. We never see or store your card number.</p></div>
                     <div data-panel="mobile" class="space-y-4 hidden">
                         <div><label class="block text-sm font-semibold mb-1.5" for="mm-net">Network</label><select id="mm-net" class="field"></select></div>
                         <div><label class="block text-sm font-semibold mb-1.5" for="mm-phone">Mobile money number</label><input id="mm-phone" type="tel" class="field" placeholder="07XX XXX XXX"></div>
-                        <p class="text-xs text-slate-500"><i class="fa-solid fa-circle-info"></i> Demo mode: a payment prompt is simulated, and no real money moves.</p>
+                        <p class="text-xs text-slate-500"><i class="fa-solid fa-circle-info"></i> You will get a prompt on this phone to approve the payment with your mobile money PIN.</p>
                     </div>
                     <div data-panel="bank" class="hidden rounded-2xl bg-patisserie-50 border border-patisserie-200 p-5 text-sm space-y-1">
                         <p class="font-semibold text-patisserie-900">Transfer details</p>
@@ -117,8 +110,9 @@
     let user = null;
     let placing = false, fulfil = 'delivery', method = 'card';
 
-    function init() {
+    async function init() {
         UI.journey(document.getElementById('journey'), 1);
+        if (await Catalog.load()) Cart.reprice();          // show the same prices the server will charge
         if (!Cart.items().length) return Nav.replace('dashboard.html#menu');
         document.getElementById('k-name').value = user.name;
         document.getElementById('k-phone').value = user.phone;
@@ -126,9 +120,9 @@
         document.getElementById('mm-phone').value = user.phone;
         document.getElementById('mm-net').innerHTML = CONFIG.networks.map(n => `<option>${esc(n)}</option>`).join('');
         document.getElementById('k-time').innerHTML = '<option value="">Select a time window...</option>' + TIME_SLOTS.map(t => `<option>${t}</option>`).join('');
-        const lead = Cart.hasCustom() ? 3 : 1;
+        const lead = Cart.hasCustom() ? CONFIG.customLeadDays : CONFIG.normalLeadDays;
         document.getElementById('k-date').min = minDate(lead);
-        document.getElementById('date-hint').textContent = lead === 3 ? 'Custom creations need at least 3 days notice.' : 'Baked fresh: earliest date is tomorrow.';
+        document.getElementById('date-hint').textContent = Cart.hasCustom() ? `Custom creations need at least ${lead} days notice.` : 'Baked fresh: earliest date is tomorrow.';
         document.getElementById('fee-hint').textContent = `${fmt(CONFIG.deliveryFee)} (free over ${fmt(CONFIG.freeDeliveryOver)})`;
         document.getElementById('pickup-hint').textContent = CONFIG.address;
         document.getElementById('bank-details').innerHTML = `${esc(CONFIG.bank.name)}<br>Account name: ${esc(CONFIG.bank.account)}<br>Account number: ${esc(CONFIG.bank.number)}`;
@@ -166,12 +160,6 @@
     document.querySelectorAll('input[name=pay]').forEach(r => r.addEventListener('change', syncMethod));
     document.addEventListener('cart:changed', () => { if (!placing) { if (!Cart.items().length) Nav.replace('dashboard.html#menu'); else renderSummary(); } });
 
-    // Input formatting
-    document.getElementById('cc-num').addEventListener('input', e => { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 19).replace(/(.{4})/g, '$1 ').trim(); });
-    document.getElementById('cc-exp').addEventListener('input', e => { let v = e.target.value.replace(/\D/g, '').slice(0, 4); if (v.length > 2) v = v.slice(0, 2) + '/' + v.slice(2); e.target.value = v; });
-    document.getElementById('cc-cvc').addEventListener('input', e => { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 4); });
-
-    const luhn = n => { let s = 0, alt = false; for (let i = n.length - 1; i >= 0; i--) { let d = +n[i]; if (alt) { d *= 2; if (d > 9) d -= 9; } s += d; alt = !alt; } return s % 10 === 0; };
     const v = id => document.getElementById(id).value.trim();
     const fail = (m, id) => { UI.toast(m, 'error'); if (id) document.getElementById(id).focus(); return false; };
 
@@ -183,14 +171,6 @@
         if (!v('k-date')) return fail('Please choose the date you need your order.', 'k-date');
         if (v('k-date') < document.getElementById('k-date').min) return fail('That date is too soon. Please pick a later date.', 'k-date');
         if (!v('k-time')) return fail('Please choose a time window.', 'k-time');
-        if (method === 'card') {
-            const n = v('cc-num').replace(/\s/g, ''), [mm, yy] = v('cc-exp').split('/');
-            if (v('cc-name').length < 2) return fail('Please enter the name on the card.', 'cc-name');
-            if (n.length < 13 || !luhn(n)) return fail('That card number does not look right.', 'cc-num');
-            const now = new Date(), expOk = mm >= 1 && mm <= 12 && yy && new Date(2000 + +yy, +mm, 0, 23, 59) >= now;
-            if (!expOk) return fail('Please check the card expiry date.', 'cc-exp');
-            if (!/^\d{3,4}$/.test(v('cc-cvc'))) return fail('Please enter the card CVC.', 'cc-cvc');
-        }
         if (method === 'mobile' && v('mm-phone').replace(/\D/g, '').length < 9) return fail('Please enter your mobile money number.', 'mm-phone');
         return true;
     }
@@ -201,30 +181,48 @@
         for (const [t, s] of steps) { document.getElementById('proc-title').textContent = t; document.getElementById('proc-sub').textContent = s; await wait(1100); }
     }
 
+    function setProcessing(title, sub) {
+        const o = document.getElementById('processing'); o.classList.remove('hidden'); o.classList.add('flex');
+        document.getElementById('proc-title').textContent = title; document.getElementById('proc-sub').textContent = sub || '';
+    }
+    function stopProcessing() { const o = document.getElementById('processing'); o.classList.add('hidden'); o.classList.remove('flex'); }
+    function finish(order, title, sub) {
+        document.getElementById('spinner').classList.add('hidden'); document.getElementById('done-icon').classList.remove('hidden');
+        setProcessing(title, sub);
+        setTimeout(() => Nav.go('dashboard.html?placed=' + order.id + '#orders'), 1300);
+    }
+
     document.getElementById('checkout-form').addEventListener('submit', async e => {
         e.preventDefault(); if (placing || !validate()) return;
         placing = true; document.getElementById('pay-btn').disabled = true;
-        const t = totals();
-        const labels = { card: 'Card', mobile: 'Mobile money (' + v('mm-net') + ')', bank: 'Bank transfer', cod: fulfil === 'delivery' ? 'Pay on delivery' : 'Pay on pickup' };
-        const status = { card: 'paid', mobile: 'paid', bank: 'awaiting_transfer', cod: fulfil === 'delivery' ? 'pay_on_delivery' : 'pay_on_pickup' }[method];
-        const steps = { card: [['Verifying your card...', 'Please do not close this page'], ['Payment approved', 'Preparing your order...']],
-            mobile: [['Sending request to your phone...', v('mm-phone')], ['Waiting for approval...', 'Confirm the prompt on your phone'], ['Payment received', 'Preparing your order...']],
-            bank: [['Placing your order...', 'Generating your reference']], cod: [['Placing your order...', 'Almost done']] }[method];
-        await showProcessing(steps);
+        setProcessing('Placing your order...', 'Checking prices and availability');
         let order;
-        try { order = await Orders.create({ items: Cart.items(), subtotal: t.sub, fee: t.fee, total: t.total, fulfilment: fulfil,
-            address: fulfil === 'delivery' ? v('k-address') : '', date: v('k-date'), time: v('k-time'), notes: v('k-notes'),
-            contact: { name: v('k-name'), phone: v('k-phone'), email: v('k-email') }, payment: { method, label: labels[method], status } });
+        try {
+            order = await Orders.create({ items: Cart.items(), fulfilment: fulfil, address: fulfil === 'delivery' ? v('k-address') : '',
+                date: v('k-date'), time: v('k-time'), notes: v('k-notes'), method, network: method === 'mobile' ? v('mm-net') : null,
+                contact: { name: v('k-name'), phone: v('k-phone'), email: v('k-email') } });
+        } catch (err) {
+            console.error(err); stopProcessing(); placing = false; document.getElementById('pay-btn').disabled = false;
+            return UI.toast(err.message || 'We could not place your order. Please try again.', 'error');
+        }
+        Cart.clear();                                           // the order now exists on the server
+        if (method === 'bank' || method === 'cod') return finish(order, 'Order placed!', `Reference ${order.id}. Taking you to your tracking page...`);
+        try {
+            if (method === 'card') {
+                setProcessing('Opening the secure payment page...', 'Please do not close this page');
+                const r = await Payments.start({ code: order.id, method: 'card' });
+                location.href = r.link; return;
+            }
+            setProcessing('Sending a request to your phone...', v('mm-phone'));
+            await Payments.start({ code: order.id, method: 'mobile', network: v('mm-net'), phone: v('mm-phone') });
+            setProcessing('Approve the payment on your phone', 'Enter your mobile money PIN when asked. Waiting for confirmation...');
+            const ok = await Payments.waitForPaid(order.id);
+            finish(order, ok ? 'Payment received!' : 'Order placed', ok ? 'Taking you to your tracking page...' : 'We will update your order as soon as the payment is confirmed.');
         } catch (err) {
             console.error(err);
-            const ov = document.getElementById('processing'); ov.classList.add('hidden'); ov.classList.remove('flex');
-            placing = false; document.getElementById('pay-btn').disabled = false;
-            return UI.toast('We could not place your order: ' + (err.message || 'please try again') + '. You have not been charged.', 'error');
+            setProcessing('Your order is saved', (err.message || 'Payment could not start.') + ' You can finish paying from My orders.');
+            setTimeout(() => Nav.go('dashboard.html?placed=' + order.id + '#orders'), 3200);
         }
-        Cart.clear();
-        document.getElementById('spinner').classList.add('hidden'); document.getElementById('done-icon').classList.remove('hidden');
-        document.getElementById('proc-title').textContent = 'Order placed!'; document.getElementById('proc-sub').textContent = `Taking you to your tracking page (${order.id})...`;
-        setTimeout(() => Nav.go('dashboard.html?placed=' + order.id + '#orders'), 1100);
     });
 
     Auth.requireLogin().then(u => { if (!u) return; user = u; document.body.classList.remove('auth-pending'); init(); });

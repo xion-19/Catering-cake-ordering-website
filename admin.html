@@ -20,6 +20,7 @@
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
         <div class="flex items-center gap-3"><img src="logo.webp" alt="" class="w-9 h-9 rounded-full object-cover"><span class="font-serif text-lg font-bold">Tima's BAKES</span><span class="text-[10px] font-bold uppercase tracking-widest bg-patisserie-700 px-2 py-1 rounded-full">Admin</span></div>
         <div class="flex items-center gap-4 text-sm">
+            <button id="alerts-btn" onclick="enableAlerts()" class="text-xs font-semibold bg-patisserie-800 hover:bg-patisserie-700 px-3 py-1.5 rounded-full"><i class="fa-solid fa-bell mr-1"></i><span>Enable alerts</span></button>
             <span id="live-dot" class="hidden sm:flex items-center gap-1.5 text-xs text-patisserie-200"><span class="w-2 h-2 rounded-full bg-green-400 animate-pulse"></span> Live</span>
             <a href="dashboard.html" class="text-patisserie-200 hover:text-white"><i class="fa-solid fa-store mr-1"></i><span class="hidden sm:inline">Customer view</span></a>
             <button onclick="Auth.signOut()" class="text-patisserie-200 hover:text-white"><i class="fa-solid fa-right-from-bracket mr-1"></i><span class="hidden sm:inline">Sign out</span></button>
@@ -28,6 +29,8 @@
 </header>
 
 <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <div id="admin-tabs" class="flex gap-2 mb-6 overflow-x-auto"></div>
+    <div id="view-orders">
     <h1 class="font-serif text-3xl font-bold text-slate-900">Orders</h1>
     <p class="text-slate-600 text-sm mt-1">New orders appear here instantly. Update a stage and your customer's tracking changes live.</p>
 
@@ -40,6 +43,9 @@
     </div>
 
     <div id="list" class="mt-6 space-y-4"></div>
+    </div>
+    <div id="view-menu" class="hidden"></div>
+    <div id="view-reviews" class="hidden"></div>
 </main>
 
 <script>
@@ -103,6 +109,7 @@
                         <div class="flex justify-between font-bold text-patisserie-900"><span>Total</span><span>${fmt(o.total)}</span></div></div>
                     <p><span class="text-slate-500">Payment:</span> ${esc(o.payment.label)} | <span class="font-semibold ${payTone}">${Orders.payLabel(o)}</span></p>
                     ${needsPay ? `<button onclick="markPaid('${o.uuid}','${o.id}')" class="bg-green-600 hover:bg-green-700 text-white px-4 py-2.5 rounded-xl text-xs font-semibold"><i class="fa-solid fa-check mr-1"></i> Mark payment received</button>` : ''}
+                    <a href="https://wa.me/${waPhone(o.contact.phone)}?text=${encodeURIComponent(`Hello ${o.contact.name || ''}, this is Tima's BAKES about your order ${o.id}.`)}" target="_blank" rel="noopener" class="inline-flex items-center gap-2 bg-green-50 hover:bg-green-100 text-green-800 border border-green-200 px-4 py-2.5 rounded-xl text-xs font-semibold"><i class="fa-brands fa-whatsapp text-base"></i> WhatsApp customer</a>
                 </div>
                 <div>
                     <p class="font-semibold text-slate-900 text-sm mb-3">Tracking stage <span class="text-slate-400 font-normal">(customer sees this live)</span></p>
@@ -126,12 +133,163 @@
         catch (err) { console.error(err); UI.toast('Could not update payment status.', 'error'); }
     }
 
+    /* ---------- new-order alerts (work while this page is open) ---------- */
+    let audioCtx = null;
+    function beep() {
+        try {
+            audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+            const o = audioCtx.createOscillator(), g = audioCtx.createGain(); o.connect(g); g.connect(audioCtx.destination);
+            o.frequency.value = 880; g.gain.setValueAtTime(0.15, audioCtx.currentTime); o.start(); o.stop(audioCtx.currentTime + 0.3);
+        } catch {}
+    }
+    function alertOwner(title, body) {
+        beep();
+        try { if ('Notification' in window && Notification.permission === 'granted') new Notification(title, { body, icon: 'logo.webp' }); } catch {}
+    }
+    async function enableAlerts() {
+        beep();                                     // browsers only allow sound after a click
+        try { if ('Notification' in window && Notification.permission === 'default') await Notification.requestPermission(); } catch {}
+        const on = 'Notification' in window && Notification.permission === 'granted';
+        document.querySelector('#alerts-btn span').textContent = on ? 'Alerts on' : 'Sound on';
+        UI.toast(on ? 'Alerts are on. Keep this page open to hear about new orders.' : 'Sound alerts are on. Allow notifications in your browser for pop-ups.', 'success');
+    }
+
+    /* ---------- tabs ---------- */
+    let view = 'orders', reviewsCache = [];
+    function renderTabs() {
+        const pending = reviewsCache.filter(r => !r.approved).length;
+        document.getElementById('admin-tabs').innerHTML = [['orders', 'Orders', 'fa-receipt'], ['menu', 'Menu & prices', 'fa-cake-candles'], ['reviews', 'Reviews', 'fa-star']].map(([k, l, ic]) =>
+            `<button onclick="showView('${k}')" class="px-5 py-2.5 rounded-full text-sm font-semibold whitespace-nowrap transition ${k === view ? 'bg-patisserie-800 text-white shadow' : 'bg-white text-slate-700 border border-patisserie-200 hover:bg-patisserie-100'}"><i class="fa-solid ${ic} mr-1.5"></i>${l}${k === 'reviews' && pending ? ` <span class="ml-1 bg-amber-500 text-white text-[10px] px-1.5 py-0.5 rounded-full">${pending}</span>` : ''}</button>`).join('');
+        ['orders', 'menu', 'reviews'].forEach(k => document.getElementById('view-' + k).classList.toggle('hidden', k !== view));
+    }
+    async function showView(k) { view = k; renderTabs(); if (k === 'menu') await loadMenu(); if (k === 'reviews') await loadReviews(); }
+
+    /* ---------- menu & prices ---------- */
+    let menu = { products: [], sizes: [], settings: {} };
+    const num = v => Math.max(0, parseInt(String(v).replace(/\D/g, ''), 10) || 0);
+    const DEFAULT_IMG = 'https://images.unsplash.com/photo-1578985545062-69928b1d9587?auto=format&fit=crop&q=80&w=600';
+    async function loadMenu() {
+        try {
+            const [p, c, st] = await Promise.all([sb.from('products').select('*').order('sort').order('id'), sb.from('custom_sizes').select('*').order('sort').order('id'), sb.from('settings').select('*')]);
+            const err = p.error || c.error || st.error; if (err) throw err;
+            menu = { products: p.data, sizes: c.data, settings: Object.fromEntries(st.data.map(r => [r.key, r.value])) };
+            renderMenu();
+        } catch (err) {
+            console.error(err);
+            document.getElementById('view-menu').innerHTML = `<div class="bg-white rounded-2xl border border-red-200 p-6 text-sm text-red-700">Could not load the menu. Have you run <b>supabase/002_server_pricing_and_reviews.sql</b> in the Supabase SQL Editor?</div>`;
+        }
+    }
+    const lbl = t => `<label class="text-xs font-semibold text-slate-500">${t}</label>`;
+    function productForm(p, isNew) {
+        const k = isNew ? 'new' : p.id;
+        return `<div class="bg-white rounded-2xl border ${p.active ? 'border-patisserie-200' : 'border-slate-300 opacity-75'} p-5 shadow-sm space-y-3">
+            <div class="grid sm:grid-cols-4 gap-3">
+                <div class="sm:col-span-2">${lbl('Name')}<input id="pr-${k}-name" class="field !py-2 text-sm" value="${esc(p.name)}"></div>
+                <div>${lbl('Price (TZS)')}<input id="pr-${k}-price" inputmode="numeric" class="field !py-2 text-sm" value="${p.price}"></div>
+                <div>${lbl('Category')}<select id="pr-${k}-cat" class="field !py-2 text-sm">${['cakes', 'pastries', 'platters'].map(c => `<option ${c === p.category ? 'selected' : ''}>${c}</option>`).join('')}</select></div>
+            </div>
+            <div class="grid sm:grid-cols-4 gap-3">
+                <div>${lbl('Serves / size')}<input id="pr-${k}-serv" class="field !py-2 text-sm" value="${esc(p.servings)}"></div>
+                <div class="sm:col-span-2">${lbl('Image link')}<input id="pr-${k}-img" class="field !py-2 text-sm" value="${esc(p.image)}" placeholder="https://..."></div>
+                <div>${lbl('Order on menu')}<input id="pr-${k}-sort" inputmode="numeric" class="field !py-2 text-sm" value="${p.sort}"></div>
+            </div>
+            <div>${lbl('Description')}<textarea id="pr-${k}-desc" rows="2" class="field !py-2 text-sm">${esc(p.description)}</textarea></div>
+            <div class="flex items-center justify-between gap-3">
+                <label class="flex items-center gap-2 text-sm"><input type="checkbox" id="pr-${k}-active" ${p.active ? 'checked' : ''}> Visible on the menu</label>
+                <button onclick="saveProduct('${k}')" class="bg-patisserie-800 hover:bg-patisserie-900 text-white px-5 py-2 rounded-xl text-sm font-semibold">${isNew ? 'Add product' : 'Save'}</button></div></div>`;
+    }
+    function sizeForm(c, isNew) {
+        const k = isNew ? 'new' : c.id;
+        return `<div class="grid sm:grid-cols-12 gap-3 items-end bg-white rounded-2xl border border-patisserie-200 p-4">
+            <div class="sm:col-span-5">${lbl('Size / description')}<input id="sz-${k}-label" class="field !py-2 text-sm" value="${esc(c.label)}"></div>
+            <div class="sm:col-span-3">${lbl('"From" price (TZS)')}<input id="sz-${k}-price" inputmode="numeric" class="field !py-2 text-sm" value="${c.price}"></div>
+            <div class="sm:col-span-2">${lbl('Order')}<input id="sz-${k}-sort" inputmode="numeric" class="field !py-2 text-sm" value="${c.sort}"></div>
+            <div class="sm:col-span-2 flex items-center justify-between gap-2"><label class="flex items-center gap-1.5 text-xs"><input type="checkbox" id="sz-${k}-active" ${c.active ? 'checked' : ''}> Visible</label>
+                <button onclick="saveSize('${k}')" class="bg-patisserie-800 hover:bg-patisserie-900 text-white px-4 py-2 rounded-xl text-xs font-semibold">${isNew ? 'Add' : 'Save'}</button></div></div>`;
+    }
+    function renderMenu() {
+        const st = menu.settings, setIn = (id, label, v) => `<div>${lbl(label)}<input id="${id}" inputmode="numeric" class="field !py-2 text-sm" value="${v ?? ''}"></div>`;
+        document.getElementById('view-menu').innerHTML = `
+            <h1 class="font-serif text-3xl font-bold text-slate-900">Menu & prices</h1>
+            <p class="text-slate-600 text-sm mt-1">Changes apply immediately to new orders. The server uses these prices, so customers cannot pay a different amount.</p>
+            <h2 class="font-serif text-xl font-bold mt-8 mb-3">Products</h2>
+            <div class="grid lg:grid-cols-2 gap-4">${menu.products.map(p => productForm(p, false)).join('')}</div>
+            <h3 class="font-semibold text-slate-800 mt-6 mb-2">Add a new product</h3>
+            ${productForm({ name: '', price: 0, category: 'cakes', servings: '', image: '', description: '', sort: menu.products.length + 1, active: true }, true)}
+            <h2 class="font-serif text-xl font-bold mt-10 mb-3">Custom order sizes</h2>
+            <div class="space-y-3">${menu.sizes.map(c => sizeForm(c, false)).join('')}</div>
+            <h3 class="font-semibold text-slate-800 mt-6 mb-2">Add a custom size</h3>
+            ${sizeForm({ label: '', price: 0, sort: menu.sizes.length + 1, active: true }, true)}
+            <h2 class="font-serif text-xl font-bold mt-10 mb-3">Delivery & notice</h2>
+            <div class="bg-white rounded-2xl border border-patisserie-200 p-5 grid sm:grid-cols-4 gap-3 items-end">
+                ${setIn('st-fee', 'Delivery fee (TZS)', st.delivery_fee)}${setIn('st-free', 'Free delivery over (TZS)', st.free_delivery_over)}
+                ${setIn('st-normal', 'Notice for menu items (days)', st.normal_lead_days)}${setIn('st-custom', 'Notice for custom orders (days)', st.custom_lead_days)}
+                <div class="sm:col-span-4 text-right"><button onclick="saveSettings()" class="bg-patisserie-800 hover:bg-patisserie-900 text-white px-5 py-2 rounded-xl text-sm font-semibold">Save</button></div></div>`;
+    }
+    async function saveProduct(k) {
+        const g = f => document.getElementById(`pr-${k}-${f}`);
+        const id = k === 'new' ? Math.max(0, ...menu.products.map(p => p.id)) + 1 : +k;
+        const row = { id, name: g('name').value.trim(), price: num(g('price').value), category: g('cat').value, servings: g('serv').value.trim(),
+            image: g('img').value.trim() || DEFAULT_IMG, description: g('desc').value.trim(), sort: num(g('sort').value), active: g('active').checked };
+        if (row.name.length < 2) return UI.toast('Please enter a product name.', 'error');
+        const { error } = await sb.from('products').upsert(row);
+        if (error) { console.error(error); return UI.toast('Could not save. Are you signed in as admin?', 'error'); }
+        UI.toast(`${row.name} saved. Customers see it straight away.`, 'success'); await loadMenu();
+    }
+    async function saveSize(k) {
+        const g = f => document.getElementById(`sz-${k}-${f}`);
+        const id = k === 'new' ? Math.max(0, ...menu.sizes.map(c => c.id)) + 1 : +k;
+        const row = { id, label: g('label').value.trim(), price: num(g('price').value), sort: num(g('sort').value), active: g('active').checked };
+        if (row.label.length < 3) return UI.toast('Please describe the size.', 'error');
+        const { error } = await sb.from('custom_sizes').upsert(row);
+        if (error) { console.error(error); return UI.toast('Could not save. Are you signed in as admin?', 'error'); }
+        UI.toast('Custom size saved.', 'success'); await loadMenu();
+    }
+    async function saveSettings() {
+        const rows = [['delivery_fee', 'st-fee'], ['free_delivery_over', 'st-free'], ['normal_lead_days', 'st-normal'], ['custom_lead_days', 'st-custom']]
+            .map(([key, id]) => ({ key, value: num(document.getElementById(id).value) }));
+        const { error } = await sb.from('settings').upsert(rows);
+        if (error) { console.error(error); return UI.toast('Could not save settings.', 'error'); }
+        UI.toast('Delivery settings saved.', 'success'); await loadMenu();
+    }
+
+    /* ---------- reviews ---------- */
+    async function loadReviews() {
+        try { reviewsCache = await Reviews.all(); } catch (err) { console.warn('reviews not available yet', err); reviewsCache = []; }
+        renderTabs(); renderReviews();
+    }
+    function renderReviews() {
+        const box = document.getElementById('view-reviews');
+        const item = r => `<article class="bg-white rounded-2xl border ${r.approved ? 'border-patisserie-200' : 'border-amber-300'} p-5 shadow-sm">
+            <div class="flex flex-wrap items-center justify-between gap-2"><div><span class="font-semibold text-slate-900">${esc(r.display_name)}</span> <span class="text-xs text-slate-500">${new Date(r.created_at).toLocaleDateString()}</span>
+                <div class="text-amber-400 text-sm">${'<i class="fa-solid fa-star"></i>'.repeat(r.rating)}${'<i class="fa-regular fa-star"></i>'.repeat(5 - r.rating)}</div></div>
+                <span class="text-xs font-bold px-3 py-1 rounded-full ${r.approved ? 'bg-green-100 text-green-700' : 'bg-amber-100 text-amber-700'}">${r.approved ? 'Shown on homepage' : 'Waiting for approval'}</span></div>
+            <p class="text-slate-700 text-sm mt-3">"${esc(r.comment)}"</p>
+            <div class="flex gap-2 mt-4">${r.approved ? `<button onclick="reviewAction('${r.id}','hide')" class="px-4 py-2 rounded-lg text-xs font-semibold border border-slate-300 hover:bg-slate-100">Hide</button>` : `<button onclick="reviewAction('${r.id}','approve')" class="px-4 py-2 rounded-lg text-xs font-semibold bg-green-600 hover:bg-green-700 text-white">Approve & show</button>`}
+                <button onclick="reviewAction('${r.id}','delete')" class="px-4 py-2 rounded-lg text-xs font-semibold text-red-700 border border-red-200 hover:bg-red-50">Delete</button></div></article>`;
+        box.innerHTML = `<h1 class="font-serif text-3xl font-bold text-slate-900">Reviews</h1>
+            <p class="text-slate-600 text-sm mt-1">Customers can review an order after it is delivered. Only approved reviews appear on your homepage.</p>
+            <div class="mt-6 space-y-4">${reviewsCache.length ? reviewsCache.map(item).join('') : `<div class="bg-white rounded-3xl border border-dashed border-patisserie-300 p-14 text-center text-slate-500"><i class="fa-regular fa-star text-4xl text-patisserie-300 mb-3"></i><p class="font-semibold text-slate-700">No reviews yet</p></div>`}</div>`;
+    }
+    async function reviewAction(id, act) {
+        try {
+            if (act === 'approve') await Reviews.setApproved(id, true);
+            else if (act === 'hide') await Reviews.setApproved(id, false);
+            else if (act === 'delete') { if (!confirm('Delete this review permanently?')) return; await Reviews.remove(id); }
+            UI.toast('Done.', 'success'); await loadReviews();
+        } catch (err) { console.error(err); UI.toast('Could not update the review.', 'error'); }
+    }
+
     Auth.requireAdmin().then(u => {
         if (!u) return;
         document.body.classList.remove('auth-pending');
-        load();
-        Orders.subscribe(p => { if (p.eventType === 'INSERT') UI.toast('New order ' + p.new.code + ' received!', 'success'); load(); });
-        setInterval(load, 60000);
+        renderTabs(); load(); loadReviews();
+        Orders.subscribe(p => {
+            if (p.eventType === 'INSERT') { UI.toast('New order ' + p.new.code + ' received!', 'success'); alertOwner('New order ' + p.new.code, fmt(p.new.total) + ' | ' + ((p.new.contact && p.new.contact.name) || '')); }
+            if (p.eventType === 'UPDATE') { const prev = all.find(o => o.uuid === p.new.id); if (prev && prev.payment.status !== 'paid' && p.new.payment_status === 'paid') alertOwner('Payment received', p.new.code + ' | ' + fmt(p.new.total)); }
+            load();
+        });
+        setInterval(load, 60000); setInterval(loadReviews, 60000);
     });
 </script>
 </body>
