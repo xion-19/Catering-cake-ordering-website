@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My space | Tima's BAKES</title>
+    <link rel="icon" href="logo.webp">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="js/supabase-config.js"></script>
+    <script src="js/app.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400..900;1,400..900&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/styles.css">
+</head>
+<body class="auth-pending bg-patisserie-50 text-slate-800 antialiased selection:bg-patisserie-200">
+
+<header class="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-patisserie-200 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+        <a href="index.html" class="flex items-center gap-2.5"><img src="logo.webp" alt="Tima's BAKES" class="w-10 h-10 rounded-full object-cover"><span class="font-serif text-lg font-bold text-patisserie-900 hidden sm:inline">Tima's BAKES</span></a>
+        <div id="journey" class="hidden md:block"></div>
+        <div class="flex items-center gap-2 sm:gap-3">
+            <button onclick="openCart()" class="relative w-11 h-11 rounded-full bg-patisserie-100 hover:bg-patisserie-200 text-patisserie-900 grid place-items-center transition" aria-label="Open cart">
+                <i class="fa-solid fa-bag-shopping"></i>
+                <span data-cart-badge class="hidden absolute -top-1 -right-1 bg-patisserie-700 text-white text-xs w-5 h-5 rounded-full grid place-items-center font-bold">0</span>
+            </button>
+            <div class="flex items-center gap-2 pl-2 border-l border-patisserie-200">
+                <span class="hidden sm:grid w-9 h-9 rounded-full bg-patisserie-800 text-white place-items-center text-sm font-bold" id="avatar"></span>
+                <button onclick="Auth.signOut()" class="text-xs font-semibold text-slate-600 hover:text-patisserie-800 px-2 py-1"><i class="fa-solid fa-right-from-bracket"></i> <span class="hidden sm:inline">Sign out</span></button>
+            </div>
+        </div>
+    </div>
+    <nav class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex gap-1 overflow-x-auto" id="tabs">
+        <a href="#menu" data-tab="menu" class="tab-link px-4 py-3 text-sm font-semibold whitespace-nowrap border-b-2"><i class="fa-solid fa-cake-candles mr-1.5"></i>Menu</a>
+        <a href="#custom" data-tab="custom" class="tab-link px-4 py-3 text-sm font-semibold whitespace-nowrap border-b-2"><i class="fa-solid fa-pen-ruler mr-1.5"></i>Custom order</a>
+        <a href="#orders" data-tab="orders" class="tab-link px-4 py-3 text-sm font-semibold whitespace-nowrap border-b-2"><i class="fa-solid fa-location-dot mr-1.5"></i>My orders <span id="active-count" class="hidden ml-1 bg-patisserie-700 text-white text-[10px] px-1.5 py-0.5 rounded-full"></span></a>
+        <a href="admin.html" id="admin-link" class="hidden ml-auto px-4 py-3 text-sm font-semibold whitespace-nowrap text-patisserie-800 hover:text-patisserie-900"><i class="fa-solid fa-screwdriver-wrench mr-1.5"></i>Admin</a>
+    </nav>
+</header>
+
+<main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 min-h-[70vh]">
+
+    <!-- MENU -->
+    <section id="sec-menu" class="hidden">
+        <div class="bg-gradient-to-r from-patisserie-800 to-patisserie-950 text-white rounded-3xl p-7 sm:p-9 mb-10 flex flex-wrap items-center justify-between gap-4">
+            <div><p class="text-patisserie-200 text-sm">Welcome to your space</p><h1 class="font-serif text-3xl font-bold" id="hello">Hello!</h1><p class="text-patisserie-100 text-sm mt-1">Pick your favourites below, or describe something custom.</p></div>
+            <a href="#custom" class="bg-white text-patisserie-900 hover:bg-patisserie-100 px-6 py-3 rounded-full text-sm font-semibold transition"><i class="fa-solid fa-pen-ruler mr-1"></i> Describe a custom cake</a>
+        </div>
+        <div class="flex flex-wrap gap-3 mb-8" id="filters"></div>
+        <div id="product-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8"></div>
+    </section>
+
+    <!-- CUSTOM -->
+    <section id="sec-custom" class="hidden max-w-3xl mx-auto">
+        <div class="mb-8"><span class="text-xs font-bold uppercase tracking-widest text-patisserie-700">Custom pastry studio</span>
+            <h2 class="font-serif text-3xl font-bold text-slate-900 mt-1">Describe your dream creation</h2>
+            <p class="text-slate-600 mt-2">Tell us what you imagine. We add it to your cart with an estimated price; the bakery confirms the final quote after you order.</p></div>
+        <form id="custom-form" class="bg-white rounded-3xl border border-patisserie-200 shadow-sm p-6 sm:p-9 space-y-6" novalidate>
+            <div><label class="block text-sm font-semibold mb-1.5" for="c-desc">Description & special instructions *</label>
+                <textarea id="c-desc" rows="5" class="field" placeholder="E.g. A 3-tier vanilla bean wedding cake with white buttercream, gold leaf accents and fresh sugar peonies. Not too sweet, with raspberry filling."></textarea>
+                <p class="text-xs text-slate-500 mt-1.5">Include flavours, fillings, colours, theme, and dietary notes (gluten-free, vegan, nut-free...).</p></div>
+            <div class="grid sm:grid-cols-2 gap-5">
+                <div><label class="block text-sm font-semibold mb-1.5" for="c-occasion">Occasion</label>
+                    <select id="c-occasion" class="field"><option>Wedding</option><option>Birthday</option><option>Corporate event</option><option>Anniversary</option><option>Baby shower</option><option>Other gathering</option></select></div>
+                <div><label class="block text-sm font-semibold mb-1.5" for="c-size">Size / guest count</label><select id="c-size" class="field"></select></div>
+            </div>
+            <div class="rounded-2xl bg-patisserie-50 border border-patisserie-200 p-4 flex items-center justify-between">
+                <span class="text-sm text-slate-600">Estimated price (from)</span><span class="font-serif text-2xl font-bold text-patisserie-900" id="c-price"></span></div>
+            <button type="submit" class="w-full bg-patisserie-800 hover:bg-patisserie-900 text-white py-4 rounded-xl font-semibold shadow-md transition flex items-center justify-center gap-2"><i class="fa-solid fa-cart-plus"></i> Add custom order to cart</button>
+            <p class="text-xs text-slate-500 text-center">Custom creations need at least 3 days' notice. We'll apply this when you pick your date at checkout.</p>
+        </form>
+    </section>
+
+    <!-- ORDERS -->
+    <section id="sec-orders" class="hidden max-w-4xl mx-auto">
+        <div class="mb-8"><span class="text-xs font-bold uppercase tracking-widest text-patisserie-700">Order tracking</span>
+            <h2 class="font-serif text-3xl font-bold text-slate-900 mt-1">Your orders</h2>
+            <p class="text-slate-600 mt-2">Follow each order from the oven to your door. Tracking updates live.</p></div>
+        <div id="orders-list" class="space-y-5"></div>
+    </section>
+</main>
+
+<div id="site-footer"></div>
+
+<!-- Cart drawer -->
+<div id="cart-drawer" class="fixed inset-0 z-50 hidden">
+    <div class="absolute inset-0 bg-slate-900/50 backdrop-blur-sm" onclick="closeCart()"></div>
+    <aside class="absolute right-0 top-0 h-full w-full max-w-md bg-white shadow-2xl flex flex-col" role="dialog" aria-label="Your cart">
+        <div class="flex items-center justify-between p-6 border-b border-patisserie-200"><h2 class="font-serif text-2xl font-bold text-slate-900">Your cart</h2>
+            <button onclick="closeCart()" class="w-9 h-9 rounded-full hover:bg-slate-100" aria-label="Close cart"><i class="fa-solid fa-xmark"></i></button></div>
+        <div id="cart-items" class="flex-1 overflow-y-auto p-6 space-y-4"></div>
+        <div id="cart-footer" class="p-6 border-t border-patisserie-200 bg-patisserie-50 space-y-3">
+            <div class="flex justify-between text-sm"><span class="text-slate-600">Subtotal</span><span class="font-semibold" id="cart-subtotal"></span></div>
+            <p class="text-xs text-slate-500">Delivery fee and payment are shown at checkout.</p>
+            <a id="checkout-btn" href="checkout.html" class="block text-center w-full bg-patisserie-800 hover:bg-patisserie-900 text-white py-3.5 rounded-xl font-semibold shadow-md transition">Proceed to checkout <i class="fa-solid fa-arrow-right ml-1"></i></a>
+        </div>
+    </aside>
+</div>
+
+<!-- Product modal -->
+<div id="item-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4">
+    <div class="absolute inset-0 bg-slate-900/60 backdrop-blur-sm" onclick="closeItemModal()"></div>
+    <div id="modal-content" class="relative bg-white rounded-3xl max-w-lg w-full p-6 sm:p-8 shadow-2xl max-h-[90vh] overflow-y-auto"></div>
+</div>
+
+<script>
+    let user = null;
+    const params = new URLSearchParams(location.search);
+    let currentFilter = 'all';
+    const openOrders = new Set();
+
+    function init() {
+        document.getElementById('hello').textContent = `Hello, ${user.name.split(' ')[0]}!`;
+        document.getElementById('avatar').textContent = user.name.trim()[0].toUpperCase();
+        document.getElementById('c-size').innerHTML = CUSTOM_SIZES.map((s, i) => `<option value="${i}">${s.label}</option>`).join('');
+        document.getElementById('c-size').onchange = updateCustomPrice; updateCustomPrice();
+        renderFilters(); renderProducts();
+        Cart.updateBadge(); renderCart();
+        document.addEventListener('cart:changed', renderCart);
+        window.addEventListener('hashchange', route); route();
+        refreshOrders();
+        Orders.subscribe(refreshOrders, user.id);        // live tracking: the bakery's updates appear instantly
+        setInterval(refreshOrders, 30000);               // safety net
+        if (user.role === 'admin') document.getElementById('admin-link').classList.remove('hidden');
+
+        const placed = params.get('placed');
+        if (placed) {
+            openOrders.add(placed);
+            UI.toast('Payment received! Your order is now being prepared.', 'success');
+            history.replaceState(null, '', 'dashboard.html#orders');
+            route();
+        }
+    }
+
+    /* ----- tab routing (hash based, so moving between sections is instant & smooth) ----- */
+    let currentTab = 'menu';
+    function route() {
+        const tab = ['menu', 'custom', 'orders'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'menu';
+        currentTab = tab;
+        ['menu', 'custom', 'orders'].forEach(t => {
+            const s = document.getElementById('sec-' + t); const show = t === tab;
+            s.classList.toggle('hidden', !show);
+            if (show) { s.style.animation = 'none'; s.offsetHeight; s.style.animation = 'pageIn .4s ease both'; }
+        });
+        document.querySelectorAll('.tab-link').forEach(a => {
+            const on = a.dataset.tab === tab;
+            a.className = 'tab-link px-4 py-3 text-sm font-semibold whitespace-nowrap border-b-2 transition ' + (on ? 'border-patisserie-700 text-patisserie-900' : 'border-transparent text-slate-500 hover:text-patisserie-800');
+        });
+        UI.journey(document.getElementById('journey'), tab === 'orders' ? 2 : 0);
+        if (tab === 'orders') renderOrders();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        UI.reveal();
+    }
+
+    /* ----- menu ----- */
+    function renderFilters() {
+        const cats = [['all', 'All creations'], ['cakes', 'Celebration cakes'], ['pastries', 'Artisan pastries'], ['platters', 'Catering platters']];
+        document.getElementById('filters').innerHTML = cats.map(([k, l]) => `<button onclick="setFilter('${k}')" class="px-6 py-2.5 rounded-full text-sm font-semibold transition-all ${k === currentFilter ? 'bg-patisserie-800 text-white shadow-sm' : 'bg-white text-slate-700 hover:bg-patisserie-100 border border-patisserie-200'}">${l}</button>`).join('');
+    }
+    function setFilter(k) { currentFilter = k; renderFilters(); renderProducts(); }
+    function renderProducts() {
+        const list = currentFilter === 'all' ? PRODUCTS : PRODUCTS.filter(p => p.category === currentFilter);
+        document.getElementById('product-grid').innerHTML = list.map(p => UI.productCard(p, 'dash')).join('');
+        UI.reveal();
+    }
+    function addToCartFromCard(id) { Cart.addProduct(id); }
+    function openItemModal(id) {
+        const p = PRODUCTS.find(x => x.id === id); if (!p) return;
+        document.getElementById('modal-content').innerHTML = `
+            <div class="relative rounded-2xl overflow-hidden h-64 mb-5"><img src="${p.image}" alt="${esc(p.name)}" class="w-full h-full object-cover">
+                <button onclick="closeItemModal()" class="absolute top-3 right-3 bg-white/85 w-9 h-9 rounded-full grid place-items-center hover:bg-white" aria-label="Close"><i class="fa-solid fa-xmark"></i></button></div>
+            <div class="flex items-center justify-between"><span class="bg-patisserie-100 text-patisserie-800 text-xs font-semibold px-3 py-1 rounded-full uppercase tracking-wider">${p.category}</span><span class="font-serif text-2xl font-bold text-patisserie-900">${fmt(p.price)}</span></div>
+            <h2 class="font-serif text-2xl font-bold text-slate-900 mt-3">${esc(p.name)}</h2>
+            <p class="text-xs text-patisserie-700 font-semibold mt-1">${esc(p.servings)}</p>
+            <p class="text-slate-600 text-sm leading-relaxed mt-3">${esc(p.description)}</p>
+            <div class="pt-5 mt-5 border-t flex items-center justify-between gap-3"><span class="text-sm text-slate-700"><i class="fa-solid fa-star text-amber-400"></i> ${p.rating} (${p.reviews} reviews)</span>
+                <button onclick="Cart.addProduct(${p.id}); closeItemModal(); openCart();" class="bg-patisserie-800 hover:bg-patisserie-900 text-white px-6 py-3 rounded-xl font-semibold text-sm shadow-md transition"><i class="fa-solid fa-bag-shopping mr-1"></i> Add to order</button></div>`;
+        const m = document.getElementById('item-modal'); m.classList.remove('hidden'); m.classList.add('flex');
+    }
+    function closeItemModal() { const m = document.getElementById('item-modal'); m.classList.add('hidden'); m.classList.remove('flex'); }
+
+    /* ----- custom order ----- */
+    function updateCustomPrice() { document.getElementById('c-price').textContent = fmt(CUSTOM_SIZES[+document.getElementById('c-size').value].price) + '+'; }
+    document.getElementById('custom-form').addEventListener('submit', e => {
+        e.preventDefault();
+        const desc = document.getElementById('c-desc').value.trim();
+        if (desc.length < 15) return UI.toast('Please describe your creation in a little more detail (at least 15 characters).', 'error');
+        const size = CUSTOM_SIZES[+document.getElementById('c-size').value];
+        Cart.addCustom({ occasion: document.getElementById('c-occasion').value, size: size.label, price: size.price, description: desc });
+        e.target.reset(); updateCustomPrice(); openCart();
+    });
+
+    /* ----- cart drawer ----- */
+    function openCart() { document.getElementById('cart-drawer').classList.remove('hidden'); renderCart(); }
+    function closeCart() { document.getElementById('cart-drawer').classList.add('hidden'); }
+    function renderCart() {
+        const items = Cart.items(), box = document.getElementById('cart-items');
+        box.innerHTML = items.length ? items.map(i => `
+            <div class="flex gap-4 pb-4 border-b border-slate-100">
+                ${i.image ? `<img src="${i.image}" alt="" class="w-20 h-20 rounded-xl object-cover">` : `<span class="w-20 h-20 rounded-xl bg-patisserie-100 text-patisserie-700 grid place-items-center text-2xl"><i class="fa-solid fa-pen-ruler"></i></span>`}
+                <div class="flex-1 min-w-0"><p class="font-semibold text-sm text-slate-900">${esc(i.name)}</p><p class="text-xs text-slate-500">${esc(i.note || '')}</p>
+                    ${i.description ? `<p class="text-xs text-slate-500 italic mt-1 line-clamp-2">"${esc(i.description)}"</p>` : ''}
+                    <div class="flex items-center justify-between mt-2"><div class="flex items-center border border-slate-200 rounded-lg">
+                        <button class="w-8 h-8" onclick="Cart.setQty('${i.key}', ${i.qty - 1})" aria-label="Decrease">-</button><span class="w-8 text-center text-sm font-semibold">${i.qty}</span><button class="w-8 h-8" onclick="Cart.setQty('${i.key}', ${i.qty + 1})" aria-label="Increase">+</button></div>
+                        <span class="font-semibold text-sm">${fmt(i.price * i.qty)}</span></div>
+                    <button onclick="Cart.remove('${i.key}')" class="text-xs text-red-600 hover:underline mt-1">Remove</button></div></div>`).join('')
+            : `<div class="text-center py-16 text-slate-500"><i class="fa-solid fa-bag-shopping text-4xl text-patisserie-300 mb-3"></i><p class="font-semibold text-slate-700">Your cart is empty</p><p class="text-sm">Add something sweet from the menu.</p></div>`;
+        document.getElementById('cart-subtotal').textContent = fmt(Cart.subtotal());
+        const btn = document.getElementById('checkout-btn');
+        btn.classList.toggle('pointer-events-none', !items.length); btn.classList.toggle('opacity-50', !items.length);
+    }
+
+    /* ----- orders & tracking (live from Supabase) ----- */
+    let ordersCache = [], ordersLoaded = false;
+    async function refreshOrders() {
+        try { ordersCache = await Orders.mine(); ordersLoaded = true; }
+        catch (err) { console.error(err); if (!ordersLoaded) UI.toast('Could not load your orders. Please check your connection.', 'error'); }
+        updateActiveCount(); if (currentTab === 'orders') renderOrders();
+    }
+    function updateActiveCount() {
+        const n = ordersCache.filter(o => !Orders.started(o) || Orders.stage(o) < 4).length, b = document.getElementById('active-count');
+        b.textContent = n; b.classList.toggle('hidden', n === 0);
+    }
+    function toggleOrder(id) { openOrders.has(id) ? openOrders.delete(id) : openOrders.add(id); renderOrders(); }
+    async function reportTransfer(id) {
+        try { await Orders.reportTransfer(id); UI.toast('Thanks! The bakery will verify your transfer.', 'success'); await refreshOrders(); }
+        catch (err) { console.error(err); UI.toast('Could not send your confirmation. Please try again.', 'error'); }
+    }
+    function renderOrders() {
+        const list = ordersCache, box = document.getElementById('orders-list');
+        if (!ordersLoaded) { box.innerHTML = `<div class="text-center py-16 text-slate-500"><i class="fa-solid fa-spinner fa-spin text-2xl text-patisserie-400"></i><p class="mt-3 text-sm">Loading your orders...</p></div>`; return; }
+        if (!list.length) {
+            box.innerHTML = `<div class="bg-white rounded-3xl border border-dashed border-patisserie-300 p-14 text-center"><i class="fa-solid fa-box-open text-4xl text-patisserie-300 mb-3"></i><p class="font-semibold text-slate-800">No orders yet</p><p class="text-sm text-slate-500 mb-5">Once you place an order you can track it here.</p><a href="#menu" class="inline-block bg-patisserie-800 text-white px-6 py-3 rounded-full text-sm font-semibold">Browse the menu</a></div>`; return;
+        }
+        if (!openOrders.size && !box.dataset.init) openOrders.add(list[0].id);
+        box.dataset.init = '1';
+        box.innerHTML = list.map(o => {
+            const st = Orders.stage(o), started = Orders.started(o), done = started && st === 4, open = openOrders.has(o.id);
+            const badge = done ? 'bg-green-100 text-green-700' : started ? 'bg-patisserie-100 text-patisserie-800' : 'bg-amber-100 text-amber-700';
+            const wa = waLink(`Hello Tima's BAKES! Order ${o.id} (${fmt(o.total)}). Status: ${Orders.statusLabel(o)}.`);
+            return `<article class="bg-white rounded-3xl border ${params.get('placed') === o.id ? 'border-patisserie-600 ring-4 ring-patisserie-100' : 'border-patisserie-200'} shadow-sm overflow-hidden">
+                <button onclick="toggleOrder('${o.id}')" class="w-full text-left p-5 sm:p-6 flex flex-wrap items-center justify-between gap-3">
+                    <div><p class="font-serif text-lg font-bold text-slate-900">Order ${o.id}</p><p class="text-xs text-slate-500">${new Date(o.createdAt).toLocaleString()} | ${o.items.reduce((n, i) => n + i.qty, 0)} item(s) | ${fmt(o.total)}</p></div>
+                    <div class="flex items-center gap-3"><span class="text-xs font-bold px-3 py-1 rounded-full ${badge}">${Orders.statusLabel(o)}</span><i class="fa-solid fa-chevron-${open ? 'up' : 'down'} text-slate-400"></i></div></button>
+                ${open ? `<div class="px-5 sm:px-6 pb-6 grid md:grid-cols-2 gap-8 border-t border-slate-100 pt-6">
+                    <div>${UI.timeline(o)}</div>
+                    <div class="space-y-4 text-sm">
+                        <div class="rounded-2xl bg-patisserie-50 border border-patisserie-200 p-4 space-y-1.5">
+                            ${o.items.map(i => `<div class="flex justify-between gap-3"><span>${i.qty} x ${esc(i.name)}</span><span class="font-medium">${fmt(i.price * i.qty)}</span></div>`).join('')}
+                            <div class="flex justify-between text-slate-500 pt-1.5 border-t border-patisserie-200"><span>Delivery</span><span>${o.fee ? fmt(o.fee) : 'Free'}</span></div>
+                            <div class="flex justify-between font-bold text-patisserie-900"><span>Total</span><span>${fmt(o.total)}</span></div></div>
+                        <p><span class="text-slate-500">${o.fulfilment === 'delivery' ? 'Delivery to' : 'Pickup at'}:</span> ${esc(o.fulfilment === 'delivery' ? o.address : CONFIG.address)}</p>
+                        <p><span class="text-slate-500">When:</span> ${esc(o.date)}, ${esc(o.time)}</p>
+                        <p><span class="text-slate-500">Payment:</span> ${esc(o.payment.label)} | <span class="font-semibold">${Orders.payLabel(o)}</span></p>
+                        ${o.payment.status === 'awaiting_transfer' ? `<div class="rounded-2xl bg-amber-50 border border-amber-200 p-4"><p class="font-semibold text-amber-800 mb-1">Complete your bank transfer</p>
+                            <p class="text-amber-900">${esc(CONFIG.bank.name)}<br>Account name: ${esc(CONFIG.bank.account)}<br>Account no: ${esc(CONFIG.bank.number)}<br>Reference: <b>${o.id}</b><br>Amount: <b>${fmt(o.total)}</b></p>
+                            <button onclick="reportTransfer('${o.id}')" class="mt-3 bg-amber-600 hover:bg-amber-700 text-white px-4 py-2 rounded-lg text-xs font-semibold">I've made the transfer</button></div>` : ''}
+                        ${o.items.some(i => i.description) ? `<p class="text-xs text-slate-500">Custom items: the bakery will confirm the final quote with you.</p>` : ''}
+                        <a href="${wa}" target="_blank" rel="noopener" class="inline-flex items-center gap-2 bg-green-600 hover:bg-green-700 text-white px-4 py-2.5 rounded-xl text-xs font-semibold"><i class="fa-brands fa-whatsapp text-base"></i> Message the bakery</a>
+                    </div></div>` : ''}</article>`;
+        }).join('');
+    }
+        document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeCart(); closeItemModal(); } });
+    UI.footer(document.getElementById('site-footer'));
+    Auth.requireLogin().then(u => { if (!u) return; user = u; document.body.classList.remove('auth-pending'); init(); });
+</script>
+</body>
+</html>

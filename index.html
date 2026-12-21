@@ -1,989 +1,167 @@
 <!DOCTYPE html>
-<html lang="en" class="scroll-smooth">
+<html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Tima's BAKES | Artisan Cakes & Pastries</title>
+    <meta name="description" content="Artisan cakes, pastries and dessert catering, baked fresh and delivered to your door. Create a free account to order.">
+    <link rel="icon" href="logo.webp">
     <script src="https://cdn.tailwindcss.com"></script>
-    <script>
-        tailwind.config = {
-            theme: {
-                extend: {
-                    colors: {
-                        patisserie: {
-                            50: '#fdf8f6',
-                            100: '#fbe8e3',
-                            200: '#f5d3cc',
-                            300: '#ecb0a3',
-                            600: '#d97757',
-                            700: '#b85d3f',
-                            800: '#944b34',
-                            900: '#7a3e2c',
-                            950: '#411e14',
-                        }
-                    }
-                }
-            }
-        }
-    </script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="js/supabase-config.js"></script>
+    <script src="js/app.js"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400..900;1,400..900&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <style>
-        body {
-            font-family: 'Plus Jakarta Sans', sans-serif;
-        }
-        h1, h2, h3, .font-serif {
-            font-family: 'Playfair Display', serif;
-        }
-    </style>
+    <link rel="stylesheet" href="css/styles.css">
 </head>
 <body class="bg-patisserie-50 text-slate-800 antialiased selection:bg-patisserie-200 selection:text-patisserie-900">
 
-    <!-- Top Announcement Bar -->
-    <div class="bg-patisserie-900 text-patisserie-100 text-xs sm:text-sm py-2 px-4 text-center font-medium tracking-wide">
-        ✨ Complimentary local delivery on catering orders over $150 | Artisan cakes baked fresh daily ✨
-    </div>
+    <div class="bg-patisserie-900 text-patisserie-100 text-xs sm:text-sm py-2 px-4 text-center font-medium tracking-wide" id="promo"></div>
 
-    <!-- Navigation Bar -->
-    <header class="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-patisserie-200 shadow-sm transition-all">
+    <header class="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-patisserie-200 shadow-sm">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between">
-            <!-- Brand -->
-            <a href="#" class="flex items-center gap-3 group">
-                <img src="logo.webp" alt="Tima's BAKES Logo" class="w-14 h-14 rounded-full object-cover shadow-inner group-hover:scale-105 transition-transform">
-                <div>
-                    <span class="font-serif text-xl sm:text-2xl font-bold tracking-tight text-patisserie-900">Tima's BAKES</span>
-                    <span class="block text-[10px] tracking-widest uppercase text-patisserie-600 font-semibold">Patisserie & Catering</span>
-                </div>
+            <a href="index.html" class="flex items-center gap-3 group">
+                <img src="logo.webp" alt="Tima's BAKES logo" class="w-14 h-14 rounded-full object-cover shadow-inner group-hover:scale-105 transition-transform">
+                <span class="font-serif text-2xl font-bold text-patisserie-900">Tima's BAKES</span>
             </a>
-
-            <!-- Desktop Nav -->
             <nav class="hidden md:flex items-center gap-8 font-medium text-sm text-slate-700">
-                <a href="#menu" class="hover:text-patisserie-700 transition-colors">Menu & Collections</a>
-                <a href="#custom-order" class="hover:text-patisserie-700 transition-colors font-semibold text-patisserie-800 flex items-center gap-1.5 bg-patisserie-100/60 px-3 py-1.5 rounded-full">
-                    <i class="fa-solid fa-wand-magic-sparkles text-patisserie-600"></i> Custom Pastry Studio
-                </a>
-                <a href="#about" class="hover:text-patisserie-700 transition-colors">Our Craft</a>
-                <a href="#orders" class="hover:text-patisserie-700 transition-colors">Track Orders</a>
+                <a href="#menu" class="hover:text-patisserie-700 transition">Best sellers</a>
+                <a href="#how" class="hover:text-patisserie-700 transition">How it works</a>
+                <a href="#gallery" class="hover:text-patisserie-700 transition">Gallery</a>
+                <a href="#reviews" class="hover:text-patisserie-700 transition">Reviews</a>
             </nav>
-
-            <!-- Actions -->
             <div class="flex items-center gap-3">
-                <button onclick="openCartDrawer()" class="relative bg-white border border-patisserie-300 text-patisserie-900 px-4 py-2.5 rounded-full hover:bg-patisserie-100 transition-all flex items-center gap-2 font-medium text-sm shadow-sm">
-                    <i class="fa-solid fa-bag-shopping text-patisserie-700"></i>
-                    <span class="hidden sm:inline">Cart</span>
-                    <span id="cart-badge" class="absolute -top-1.5 -right-1.5 bg-patisserie-700 text-white text-xs w-5 h-5 rounded-full flex items-center justify-center font-bold shadow">0</span>
-                </button>
-                <a href="#custom-order" class="hidden lg:inline-flex bg-patisserie-800 hover:bg-patisserie-900 text-white px-5 py-2.5 rounded-full font-medium text-sm shadow-md hover:shadow-lg transition-all">
-                    Order Custom Cake
-                </a>
-                <button onclick="toggleMobileMenu()" class="md:hidden text-slate-700 p-2 focus:outline-none">
-                    <i class="fa-solid fa-bars text-xl"></i>
-                </button>
+                <a data-signin href="auth.html?mode=signin" class="hidden sm:inline text-sm font-semibold text-patisserie-800 hover:text-patisserie-900">Sign in</a>
+                <a data-cta href="auth.html?mode=signup" class="bg-patisserie-800 hover:bg-patisserie-900 text-white px-5 py-2.5 rounded-full text-sm font-semibold shadow-md transition">Get started</a>
             </div>
-        </div>
-
-        <!-- Mobile Nav Menu -->
-        <div id="mobile-menu" class="hidden md:hidden bg-white border-b border-patisserie-200 px-6 py-4 space-y-3 shadow-lg">
-            <a href="#menu" onclick="toggleMobileMenu()" class="block font-medium text-slate-700 hover:text-patisserie-700 py-1">Menu & Collections</a>
-            <a href="#custom-order" onclick="toggleMobileMenu()" class="block font-medium text-patisserie-800 hover:text-patisserie-900 py-1 flex items-center gap-2">
-                <i class="fa-solid fa-wand-magic-sparkles text-patisserie-600"></i> Custom Pastry Studio
-            </a>
-            <a href="#about" onclick="toggleMobileMenu()" class="block font-medium text-slate-700 hover:text-patisserie-700 py-1">Our Craft</a>
-            <a href="#orders" onclick="toggleMobileMenu()" class="block font-medium text-slate-700 hover:text-patisserie-700 py-1">Track Orders</a>
         </div>
     </header>
 
-    <!-- Hero Section -->
+    <!-- Hero -->
     <section class="relative bg-gradient-to-b from-patisserie-100/70 to-patisserie-50 py-16 lg:py-24 overflow-hidden">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-            <div class="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
-                <div class="lg:col-span-7 space-y-6 text-center lg:text-left">
-                    <div class="inline-flex items-center gap-2 bg-patisserie-200/80 bg-patisserie-200 text-patisserie-900 px-3.5 py-1.5 rounded-full text-xs font-semibold uppercase tracking-wider">
-                        <i class="fa-solid fa-award"></i> Award-Winning Parisian Patisserie & Catering
-                    </div>
-                    <h1 class="font-serif text-4xl sm:text-5xl lg:text-6xl font-bold text-slate-900 leading-tight">
-                        Exquisite Cakes & Pastries Crafted for Your <span class="italic text-patisserie-700 font-normal">Special Moments</span>
-                    </h1>
-                    <p class="text-slate-600 text-base sm:text-lg max-w-2xl mx-auto lg:mx-0">
-                        Order artisan signature cakes, luxury dessert catering platters, or commission a completely custom pastry tailored precisely to your taste, theme, and schedule.
-                    </p>
-                    <div class="flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-4 pt-4">
-                        <a href="#custom-order" class="w-full sm:w-auto bg-patisserie-800 hover:bg-patisserie-900 text-white px-8 py-4 rounded-full font-semibold text-base shadow-lg hover:shadow-xl transition-all text-center flex items-center justify-center gap-2">
-                            <i class="fa-solid fa-wand-magic-sparkles"></i> Design Custom Pastry
-                        </a>
-                        <a href="#menu" class="w-full sm:w-auto bg-white hover:bg-patisserie-100 text-patisserie-900 border border-patisserie-300 px-8 py-4 rounded-full font-semibold text-base transition-all text-center">
-                            Explore Signature Menu
-                        </a>
-                    </div>
-                    <!-- Trust badges -->
-                    <div class="grid grid-cols-3 gap-4 pt-8 border-t border-patisserie-200/60 max-w-lg mx-auto lg:mx-0">
-                        <div class="text-center lg:text-left">
-                            <p class="font-serif text-2xl font-bold text-patisserie-900">100%</p>
-                            <p class="text-xs text-slate-500 font-medium">Fresh Daily Bake</p>
-                        </div>
-                        <div class="text-center lg:text-left">
-                            <p class="font-serif text-2xl font-bold text-patisserie-900">Custom</p>
-                            <p class="text-xs text-slate-500 font-medium">Dietary Options</p>
-                        </div>
-                        <div class="text-center lg:text-left">
-                            <p class="font-serif text-2xl font-bold text-patisserie-900">White-Glove</p>
-                            <p class="text-xs text-slate-500 font-medium">Pickup & Delivery</p>
-                        </div>
+        <div class="absolute -top-24 -right-24 w-96 h-96 rounded-full bg-patisserie-200/60 blur-3xl"></div>
+        <div class="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid lg:grid-cols-2 gap-14 items-center">
+            <div class="space-y-7">
+                <span class="inline-flex items-center gap-2 bg-white border border-patisserie-200 text-patisserie-800 text-xs font-semibold px-4 py-1.5 rounded-full shadow-sm"><i class="fa-solid fa-award text-amber-500"></i> Award-winning patisserie & catering</span>
+                <h1 class="text-4xl sm:text-5xl lg:text-6xl font-bold text-slate-900 leading-tight">Exquisite cakes & pastries for your <span class="text-patisserie-700 italic">special moments</span></h1>
+                <p class="text-lg text-slate-600 max-w-xl">Order signature cakes, luxury dessert platters, or describe a completely custom creation. Baked fresh, delivered beautifully, and trackable from oven to door.</p>
+                <div class="flex flex-wrap gap-4">
+                    <a data-cta href="auth.html?mode=signup" class="bg-patisserie-800 hover:bg-patisserie-900 text-white px-8 py-4 rounded-full font-semibold shadow-lg shadow-patisserie-800/30 transition hover:-translate-y-0.5 flex items-center gap-2"><i class="fa-solid fa-cake-candles"></i> <span data-cta-label>Create free account</span></a>
+                    <a href="#menu" class="bg-white border border-patisserie-300 hover:bg-patisserie-100 text-patisserie-900 px-8 py-4 rounded-full font-semibold transition">See our best sellers</a>
+                </div>
+                <div class="grid grid-cols-3 gap-4 pt-4 max-w-md">
+                    <div><p class="font-serif text-2xl font-bold text-patisserie-800">100%</p><p class="text-xs text-slate-500">Fresh daily bake</p></div>
+                    <div><p class="font-serif text-2xl font-bold text-patisserie-800">Custom</p><p class="text-xs text-slate-500">Dietary options</p></div>
+                    <div><p class="font-serif text-2xl font-bold text-patisserie-800">Live</p><p class="text-xs text-slate-500">Order tracking</p></div>
+                </div>
+            </div>
+            <div class="relative">
+                <div class="absolute -inset-4 bg-gradient-to-tr from-patisserie-300 to-patisserie-100 rounded-[2.5rem] rotate-3 opacity-70"></div>
+                <div class="relative rounded-[2rem] overflow-hidden shadow-2xl">
+                    <img src="https://images.unsplash.com/photo-1578985545062-69928b1d9587?auto=format&fit=crop&q=80&w=900" alt="Layered berry chantilly cake" class="w-full h-[28rem] object-cover">
+                    <div class="absolute bottom-0 inset-x-0 p-6 bg-gradient-to-t from-black/70 to-transparent text-white">
+                        <span class="text-xs uppercase tracking-widest text-patisserie-200">Featured creation</span>
+                        <h3 class="font-serif text-2xl font-bold">Wild Berry Chantilly Tiers</h3>
+                        <p class="text-sm text-patisserie-100">Vanilla sponge, mascarpone chantilly, summer berries.</p>
                     </div>
                 </div>
-                <div class="lg:col-span-5 relative">
-                    <div class="relative mx-auto max-w-md lg:max-w-none">
-                        <div class="absolute -inset-4 bg-gradient-to-tr from-patisserie-300 to-patisserie-100 rounded-3xl transform rotate-3 opacity-70 blur-sm"></div>
-                        <div class="relative rounded-3xl overflow-hidden shadow-2xl bg-white border border-patisserie-200">
-                            <img src="https://images.unsplash.com/photo-1578985545062-69928b1d9587?auto=format&fit=crop&q=80&w=800" alt="Exquisite layered catering cake" class="w-full h-[420px] object-cover hover:scale-105 transition-transform duration-700">
-                            <div class="absolute bottom-0 inset-x-0 bg-gradient-to-t from-slate-900/80 via-slate-900/40 to-transparent p-6 text-white">
-                                <span class="bg-patisserie-700 text-xs font-semibold px-2.5 py-1 rounded-full uppercase tracking-wider">Featured Creation</span>
-                                <h3 class="font-serif text-2xl font-bold mt-2">Wild Berry Chantilly Tiers</h3>
-                                <p class="text-xs text-patisserie-100 mt-1">Vanilla sponge, mascarpone chantilly cream, organic summer berries.</p>
-                            </div>
-                        </div>
-                    </div>
+                <div class="absolute -left-4 top-10 bg-white rounded-2xl shadow-xl px-4 py-3 flex items-center gap-3 hidden sm:flex">
+                    <span class="w-10 h-10 rounded-full bg-green-100 text-green-600 grid place-items-center"><i class="fa-solid fa-truck-fast"></i></span>
+                    <div><p class="text-sm font-bold text-slate-900">Doorstep delivery</p><p class="text-xs text-slate-500">Climate-controlled</p></div>
                 </div>
             </div>
         </div>
     </section>
 
-    <!-- Main Menu & Catalog Section -->
+    <!-- Best sellers -->
     <section id="menu" class="py-20 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div class="text-center max-w-3xl mx-auto mb-12 space-y-3">
-            <span class="text-patisserie-700 font-semibold text-sm uppercase tracking-widest">Handcrafted Collections</span>
-            <h2 class="font-serif text-3xl sm:text-4xl font-bold text-slate-900">Our Signature Cakes & Catering Menu</h2>
-            <p class="text-slate-600 text-sm sm:text-base">Select from our chef-curated signature creations or use our Custom Studio below to order your bespoke design.</p>
+        <div class="text-center max-w-2xl mx-auto mb-12 reveal">
+            <span class="text-xs font-bold uppercase tracking-widest text-patisserie-700">Signature menu</span>
+            <h2 class="text-3xl sm:text-4xl font-bold text-slate-900 mt-2">Our customers' favourites</h2>
+            <p class="text-slate-600 mt-3">Create a free account to add these to your cart or design something one-of-a-kind.</p>
         </div>
-
-        <!-- Category Filter Tabs -->
-        <div class="flex flex-wrap justify-center gap-2 sm:gap-3 mb-10">
-            <button onclick="filterCategory('all')" id="btn-all" class="cat-btn px-6 py-2.5 rounded-full text-sm font-semibold transition-all bg-patisserie-800 text-white shadow-sm">All Creations</button>
-            <button onclick="filterCategory('cakes')" id="btn-cakes" class="cat-btn px-6 py-2.5 rounded-full text-sm font-semibold transition-all bg-white text-slate-700 hover:bg-patisserie-100 border border-patisserie-200">Celebration Cakes</button>
-            <button onclick="filterCategory('pastries')" id="btn-pastries" class="cat-btn px-6 py-2.5 rounded-full text-sm font-semibold transition-all bg-white text-slate-700 hover:bg-patisserie-100 border border-patisserie-200">Artisan Pastries</button>
-            <button onclick="filterCategory('platters')" id="btn-platters" class="cat-btn px-6 py-2.5 rounded-full text-sm font-semibold transition-all bg-white text-slate-700 hover:bg-patisserie-100 border border-patisserie-200">Catering Platters</button>
-        </div>
-
-        <!-- Product Grid -->
-        <div id="product-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8">
-            <!-- Dynamically populated via JS -->
-        </div>
+        <div id="product-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8"></div>
     </section>
 
-    <!-- Custom Pastry & Cake Studio Section -->
-    <section id="custom-order" class="py-20 bg-patisserie-100/60 border-y border-patisserie-200">
-        <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div class="bg-white rounded-3xl shadow-xl border border-patisserie-200 overflow-hidden">
-                <div class="bg-patisserie-900 text-white px-8 py-8 sm:p-10 text-center relative overflow-hidden">
-                    <div class="absolute -right-10 -top-10 w-40 h-40 bg-patisserie-800 rounded-full opacity-50 pointer-events-none"></div>
-                    <span class="bg-patisserie-700 text-patisserie-100 text-xs font-semibold px-3 py-1 rounded-full uppercase tracking-widest">Bespoke Studio</span>
-                    <h2 class="font-serif text-3xl sm:text-4xl font-bold mt-3">Describe Your Dream Pastry or Cake</h2>
-                    <p class="text-patisserie-200 text-sm sm:text-base mt-2 max-w-2xl mx-auto">
-                        Have a specific vision, dietary requirement, or celebration theme in mind? Tell us what you want, and our master pastry chefs will craft it to perfection.
-                    </p>
-                </div>
-
-                <form id="custom-form" onsubmit="handleCustomOrder(event)" class="p-6 sm:p-10 space-y-8">
-                    <!-- Step 1: Description & Theme -->
-                    <div class="space-y-4">
-                        <h3 class="font-serif text-xl font-bold text-slate-900 flex items-center gap-2">
-                            <span class="w-7 h-7 rounded-full bg-patisserie-100 text-patisserie-800 text-sm flex items-center justify-center font-sans font-bold">1</span>
-                            Describe Your Pastry or Cake Vision
-                        </h3>
-                        <div>
-                            <label class="block text-sm font-medium text-slate-700 mb-1">Detailed Description & Special Instructions *</label>
-                            <textarea id="custom-desc" required rows="4" placeholder="E.g., A 3-tier vanilla bean wedding cake with white buttercream frosting, gold leaf accents, and fresh sugar peonies. Not too sweet, with raspberry coulis filling between layers." class="w-full rounded-xl border border-slate-300 px-4 py-3 text-slate-800 focus:ring-2 focus:ring-patisserie-600 focus:border-patisserie-600 outline-none transition"></textarea>
-                            <p class="text-xs text-slate-500 mt-1">Include desired flavors, fillings, frosting type, colors, theme, or dietary notes (gluten-free, vegan, nut-free, etc.).</p>
-                        </div>
-
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-6 pt-2">
-                            <div>
-                                <label class="block text-sm font-medium text-slate-700 mb-1">Occasion Type</label>
-                                <select id="custom-occasion" class="w-full rounded-xl border border-slate-300 px-4 py-3 text-slate-800 focus:ring-2 focus:ring-patisserie-600 focus:border-patisserie-600 outline-none bg-white">
-                                    <option value="Wedding">Wedding Celebration</option>
-                                    <option value="Birthday">Birthday Party</option>
-                                    <option value="Corporate">Corporate Catering Event</option>
-                                    <option value="Anniversary">Anniversary</option>
-                                    <option value="Baby Shower">Baby Shower / Gender Reveal</option>
-                                    <option value="Other">Other Special Gathering</option>
-                                </select>
-                            </div>
-                            <div>
-                                <label class="block text-sm font-medium text-slate-700 mb-1">Estimated Serving Size / Guest Count</label>
-                                <select id="custom-servings" class="w-full rounded-xl border border-slate-300 px-4 py-3 text-slate-800 focus:ring-2 focus:ring-patisserie-600 focus:border-patisserie-600 outline-none bg-white">
-                                    <option value="10-15 guests ($85+)">Small Gathering (10-15 guests) - ~$85+</option>
-                                    <option value="20-30 guests ($140+)">Medium Celebration (20-30 guests) - ~$140+</option>
-                                    <option value="40-60 guests ($250+)">Large Party (40-60 guests) - ~$250+</option>
-                                    <option value="75+ guests ($380+)">Grand Event / Wedding (75+ guests) - ~$380+</option>
-                                    <option value="Custom Platter ($120+)">Assorted Pastry Catering Platter - ~$120+</option>
-                                </select>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Step 2: Schedule & Fulfillment -->
-                    <div class="space-y-4 pt-6 border-t border-slate-200">
-                        <h3 class="font-serif text-xl font-bold text-slate-900 flex items-center gap-2">
-                            <span class="w-7 h-7 rounded-full bg-patisserie-100 text-patisserie-800 text-sm flex items-center justify-center font-sans font-bold">2</span>
-                            Ready Date, Time & Fulfillment
-                        </h3>
-
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
-                            <div>
-                                <label class="block text-sm font-medium text-slate-700 mb-1">When do you need it ready? *</label>
-                                <input type="date" id="custom-date" required class="w-full rounded-xl border border-slate-300 px-4 py-3 text-slate-800 focus:ring-2 focus:ring-patisserie-600 focus:border-patisserie-600 outline-none bg-white">
-                            </div>
-                            <div>
-                                <label class="block text-sm font-medium text-slate-700 mb-1">Preferred Time Window *</label>
-                                <select id="custom-time" required class="w-full rounded-xl border border-slate-300 px-4 py-3 text-slate-800 focus:ring-2 focus:ring-patisserie-600 focus:border-patisserie-600 outline-none bg-white">
-                                    <option value="">Select time slot...</option>
-                                    <option value="Morning (9:00 AM - 12:00 PM)">Morning (9:00 AM - 12:00 PM)</option>
-                                    <option value="Early Afternoon (12:00 PM - 3:00 PM)">Early Afternoon (12:00 PM - 3:00 PM)</option>
-                                    <option value="Late Afternoon (3:00 PM - 6:00 PM)">Late Afternoon (3:00 PM - 6:00 PM)</option>
-                                </select>
-                            </div>
-                        </div>
-
-                        <!-- Fulfillment Method Toggle -->
-                        <div class="pt-2">
-                            <label class="block text-sm font-medium text-slate-700 mb-2">Fulfillment Method *</label>
-                            <div class="grid grid-cols-2 gap-4">
-                                <label class="flex items-center gap-3 p-4 rounded-xl border-2 border-patisserie-200 cursor-pointer hover:bg-patisserie-50 transition has-[:checked]:border-patisserie-700 has-[:checked]:bg-patisserie-100/50">
-                                    <input type="radio" name="fulfillment" value="pickup" checked onchange="toggleFulfillment('pickup')" class="text-patisserie-700 focus:ring-patisserie-600">
-                                    <div>
-                                        <p class="font-semibold text-slate-900 text-sm">Store Pickup</p>
-                                        <p class="text-xs text-slate-500">742 Evergreen Terrace Bakery, NY</p>
-                                    </div>
-                                </label>
-                                <label class="flex items-center gap-3 p-4 rounded-xl border-2 border-patisserie-200 cursor-pointer hover:bg-patisserie-50 transition has-[:checked]:border-patisserie-700 has-[:checked]:bg-patisserie-100/50">
-                                    <input type="radio" name="fulfillment" value="delivery" onchange="toggleFulfillment('delivery')" class="text-patisserie-700 focus:ring-patisserie-600">
-                                    <div>
-                                        <p class="font-semibold text-slate-900 text-sm">Catering Delivery</p>
-                                        <p class="text-xs text-slate-500">White-glove delivery ($15 fee)</p>
-                                    </div>
-                                </label>
-                            </div>
-                        </div>
-
-                        <!-- Delivery Address (Conditional) -->
-                        <div id="delivery-address-container" class="hidden space-y-2 pt-2">
-                            <label class="block text-sm font-medium text-slate-700">Delivery Street Address & Apt/Suite *</label>
-                            <input type="text" id="custom-address" placeholder="123 Grand Ave, Suite 4B, City, State" class="w-full rounded-xl border border-slate-300 px-4 py-3 text-slate-800 focus:ring-2 focus:ring-patisserie-600 focus:border-patisserie-600 outline-none">
-                        </div>
-                    </div>
-
-                    <!-- Step 3: Contact & Submit -->
-                    <div class="space-y-4 pt-6 border-t border-slate-200">
-                        <h3 class="font-serif text-xl font-bold text-slate-900 flex items-center gap-2">
-                            <span class="w-7 h-7 rounded-full bg-patisserie-100 text-patisserie-800 text-sm flex items-center justify-center font-sans font-bold">3</span>
-                            Your Contact Details
-                        </h3>
-                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                            <div>
-                                <label class="block text-sm font-medium text-slate-700 mb-1">Full Name *</label>
-                                <input type="text" id="cust-name" required placeholder="Jane Doe" class="w-full rounded-xl border border-slate-300 px-4 py-3 text-slate-800 focus:ring-2 focus:ring-patisserie-600 focus:border-patisserie-600 outline-none">
-                            </div>
-                            <div>
-                                <label class="block text-sm font-medium text-slate-700 mb-1">Email Address *</label>
-                                <input type="email" id="cust-email" required placeholder="jane@example.com" class="w-full rounded-xl border border-slate-300 px-4 py-3 text-slate-800 focus:ring-2 focus:ring-patisserie-600 focus:border-patisserie-600 outline-none">
-                            </div>
-                            <div>
-                                <label class="block text-sm font-medium text-slate-700 mb-1">Phone Number *</label>
-                                <input type="tel" id="cust-phone" required placeholder="(555) 000-0000" class="w-full rounded-xl border border-slate-300 px-4 py-3 text-slate-800 focus:ring-2 focus:ring-patisserie-600 focus:border-patisserie-600 outline-none">
-                            </div>
-                        </div>
-
-                        <div class="pt-4 flex items-center justify-between">
-                            <div>
-                                <p class="text-xs text-slate-500">Our pastry team will review your custom specification and send a confirmation quote via email/phone within 2 hours.</p>
-                            </div>
-                            <button type="submit" class="bg-patisserie-800 hover:bg-patisserie-900 text-white px-8 py-4 rounded-full font-semibold text-base shadow-lg hover:shadow-xl transition-all flex items-center gap-2">
-                                <i class="fa-solid fa-check-circle"></i> Submit Custom Order Request
-                            </button>
-                        </div>
-                    </div>
-                </form>
-            </div>
-        </div>
-    </section>
-
-    <!-- About / Our Craft Section -->
-    <section id="about" class="py-20 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
-            <div class="space-y-6">
-                <span class="text-patisserie-700 font-semibold text-sm uppercase tracking-widest">Artisanal Excellence</span>
-                <h2 class="font-serif text-3xl sm:text-4xl font-bold text-slate-900">Baked with Passion, Styled for Elegance</h2>
-                <p class="text-slate-600 leading-relaxed">
-                    At Tima's BAKES, every cake and pastry is treated as an edible masterpiece. Founded by master patissier Chef Elena Vance, our kitchen combines traditional French baking techniques with modern flavor innovations.
-                </p>
-                <div class="grid grid-cols-2 gap-6 pt-2">
-                    <div class="flex items-start gap-3">
-                        <div class="w-10 h-10 rounded-full bg-patisserie-100 flex items-center justify-center text-patisserie-700 font-bold shrink-0">
-                            <i class="fa-solid fa-wheat-awn"></i>
-                        </div>
-                        <div>
-                            <h4 class="font-semibold text-slate-900 text-sm">Finest Ingredients</h4>
-                            <p class="text-xs text-slate-500 mt-0.5">European butter, Valrhona chocolate, organic local fruits.</p>
-                        </div>
-                    </div>
-                    <div class="flex items-start gap-3">
-                        <div class="w-10 h-10 rounded-full bg-patisserie-100 flex items-center justify-center text-patisserie-700 font-bold shrink-0">
-                            <i class="fa-solid fa-truck-fast"></i>
-                        </div>
-                        <div>
-                            <h4 class="font-semibold text-slate-900 text-sm">Punctual Delivery</h4>
-                            <p class="text-xs text-slate-500 mt-0.5">Climate-controlled transport ensuring pristine condition.</p>
-                        </div>
-                    </div>
-                </div>
-            </div>
-            <div class="grid grid-cols-2 gap-4">
-                <img src="https://images.unsplash.com/photo-1535141192574-5d4897c13136?auto=format&fit=crop&q=80&w=600" alt="Pastry chef decorating cake" class="rounded-2xl shadow-md object-cover h-64 w-full">
-                <img src="https://images.unsplash.com/photo-1555507036-ab1f4038808a?auto=format&fit=crop&q=80&w=600" alt="Fresh artisan croissants and pastries" class="rounded-2xl shadow-md object-cover h-64 w-full mt-8">
-            </div>
-        </div>
-    </section>
-
-    <!-- Orders History / Tracking Section -->
-    <section id="orders" class="py-20 bg-patisserie-100/50 border-t border-patisserie-200">
-        <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div class="text-center max-w-2xl mx-auto mb-10 space-y-2">
-                <span class="text-patisserie-700 font-semibold text-sm uppercase tracking-widest">Order Management</span>
-                <h2 class="font-serif text-3xl font-bold text-slate-900">Your Placed Orders & Catering Bookings</h2>
-                <p class="text-slate-600 text-sm">Track the status of your active pastry orders and catering requests placed from this browser.</p>
-            </div>
-
-            <div id="orders-container" class="space-y-4">
-                <!-- Dynamically populated or empty state -->
-            </div>
-        </div>
-    </section>
-
-    <!-- Footer -->
-    <footer class="bg-patisserie-950 text-patisserie-100 py-16">
+    <!-- How it works -->
+    <section id="how" class="py-20 bg-patisserie-100/60 border-y border-patisserie-200">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div class="grid grid-cols-1 md:grid-cols-4 gap-10 pb-12 border-b border-patisserie-800">
-                <div class="space-y-4 md:col-span-1">
-                    <div class="flex items-center gap-3">
-                        <div class="w-10 h-10 rounded-full bg-patisserie-800 flex items-center justify-center text-white font-serif text-lg font-bold">
-                            TB
-                        </div>
-                        <span class="font-serif text-xl font-bold text-white">Tima's BAKES</span>
-                    </div>
-                    <p class="text-xs text-patisserie-300">
-                        Exquisite artisanal cakes and custom pastry catering for weddings, corporate events, and intimate celebrations.
-                    </p>
-                </div>
-                <div>
-                    <h4 class="font-serif font-bold text-white mb-4">Quick Links</h4>
-                    <ul class="space-y-2 text-xs text-patisserie-300">
-                        <li><a href="#menu" class="hover:text-white transition">Signature Cakes</a></li>
-                        <li><a href="#custom-order" class="hover:text-white transition">Custom Pastry Studio</a></li>
-                        <li><a href="#about" class="hover:text-white transition">Our Story & Craft</a></li>
-                        <li><a href="#orders" class="hover:text-white transition">Track Orders</a></li>
-                    </ul>
-                </div>
-                <div>
-                    <h4 class="font-serif font-bold text-white mb-4">Bakery & Kitchen</h4>
-                    <p class="text-xs text-patisserie-300 leading-relaxed">
-                        742 Evergreen Terrace Bakery<br>
-                        Suite 100, New York, NY 10021<br>
-                        Phone: (555) 384-9281<br>
-                        Email: orders@timasbakes.com
-                    </p>
-                </div>
-                <div>
-                    <h4 class="font-serif font-bold text-white mb-4">Hours of Operation</h4>
-                    <p class="text-xs text-patisserie-300 leading-relaxed">
-                        Monday – Saturday: 7:00 AM – 7:00 PM<br>
-                        Sunday: 8:00 AM – 4:00 PM<br>
-                        Catering Consultations by Appointment
-                    </p>
-                </div>
+            <div class="text-center max-w-2xl mx-auto mb-14 reveal">
+                <span class="text-xs font-bold uppercase tracking-widest text-patisserie-700">Simple & smooth</span>
+                <h2 class="text-3xl sm:text-4xl font-bold text-slate-900 mt-2">From craving to doorstep in 4 steps</h2>
             </div>
-            <div class="pt-8 flex flex-col sm:flex-row items-center justify-between text-xs text-patisserie-400">
-                <p>&copy; 2026 Tima's BAKES. All rights reserved.</p>
-                <p class="mt-4 sm:mt-0">Crafted with precision for unforgettable celebrations.</p>
-            </div>
+            <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-6" id="steps"></div>
         </div>
-    </footer>
+    </section>
 
-    <!-- Cart & Checkout Slide-Over Drawer -->
-    <div id="cart-drawer" class="fixed inset-0 z-50 overflow-hidden hidden">
-        <div class="absolute inset-0 bg-slate-900/50 backdrop-blur-sm transition-opacity" onclick="closeCartDrawer()"></div>
-        <div class="absolute inset-y-0 right-0 max-w-full flex pl-10">
-            <div class="w-screen max-w-md bg-white shadow-2xl flex flex-col">
-                <!-- Drawer Header -->
-                <div class="p-6 bg-patisserie-900 text-white flex items-center justify-between">
-                    <h3 class="font-serif text-xl font-bold flex items-center gap-2">
-                        <i class="fa-solid fa-bag-shopping text-patisserie-300"></i> Your Catering Cart
-                    </h3>
-                    <button onclick="closeCartDrawer()" class="text-patisserie-200 hover:text-white text-xl p-2">
-                        <i class="fa-solid fa-xmark"></i>
-                    </button>
-                </div>
-
-                <!-- Cart Items Body -->
-                <div id="cart-items-list" class="flex-1 overflow-y-auto p-6 space-y-4 divide-y divide-slate-100">
-                    <!-- Populated by JS -->
-                </div>
-
-                <!-- Drawer Footer / Checkout summary -->
-                <div id="cart-footer" class="p-6 bg-patisserie-50 border-t border-patisserie-200 space-y-4">
-                    <div class="space-y-2 text-sm">
-                        <div class="flex justify-between text-slate-600">
-                            <span>Subtotal</span>
-                            <span id="cart-subtotal" class="font-semibold text-slate-900">$0.00</span>
-                        </div>
-                        <div class="flex justify-between text-slate-600">
-                            <span>Fulfillment (Pickup / Delivery)</span>
-                            <span id="cart-fulfillment-fee" class="font-semibold text-slate-900">$0.00</span>
-                        </div>
-                        <div class="flex justify-between text-base font-bold text-slate-900 pt-2 border-t border-slate-200">
-                            <span>Total Estimated</span>
-                            <span id="cart-total" class="text-patisserie-800">$0.00</span>
-                        </div>
-                    </div>
-                    <button onclick="openCheckoutModal()" id="checkout-btn" class="w-full bg-patisserie-800 hover:bg-patisserie-900 text-white py-3.5 rounded-xl font-semibold shadow-md transition text-center disabled:opacity-50 disabled:cursor-not-allowed">
-                        Proceed to Checkout
-                    </button>
-                </div>
-            </div>
+    <!-- Gallery -->
+    <section id="gallery" class="py-20 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="text-center max-w-2xl mx-auto mb-12 reveal">
+            <span class="text-xs font-bold uppercase tracking-widest text-patisserie-700">Gallery</span>
+            <h2 class="text-3xl sm:text-4xl font-bold text-slate-900 mt-2">Baked with passion, styled with elegance</h2>
         </div>
-    </div>
+        <div class="grid grid-cols-2 md:grid-cols-3 gap-4" id="gallery-grid"></div>
+    </section>
 
-    <!-- Quick Item Details Modal -->
-    <div id="item-modal" class="fixed inset-0 z-50 overflow-y-auto hidden flex items-center justify-center p-4">
-        <div class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm" onclick="closeItemModal()"></div>
-        <div class="relative bg-white rounded-3xl max-w-lg w-full overflow-hidden shadow-2xl z-10 animate-in fade-in zoom-in duration-200">
-            <div id="modal-content" class="p-6 sm:p-8 space-y-4">
-                <!-- Dynamically populated -->
+    <!-- Reviews -->
+    <section id="reviews" class="py-20 bg-white border-y border-patisserie-200">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="text-center max-w-2xl mx-auto mb-12 reveal">
+                <span class="text-xs font-bold uppercase tracking-widest text-patisserie-700">Sweet words</span>
+                <h2 class="text-3xl sm:text-4xl font-bold text-slate-900 mt-2">Loved at every celebration</h2>
             </div>
+            <!-- Sample reviews: replace with real customer quotes before launch -->
+            <div class="grid md:grid-cols-3 gap-6" id="review-grid"></div>
         </div>
-    </div>
+    </section>
 
-    <!-- Checkout Modal -->
-    <div id="checkout-modal" class="fixed inset-0 z-50 overflow-y-auto hidden flex items-center justify-center p-4">
-        <div class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm" onclick="closeCheckoutModal()"></div>
-        <div class="relative bg-white rounded-3xl max-w-xl w-full overflow-hidden shadow-2xl z-10 p-6 sm:p-8 space-y-6">
-            <div class="flex items-center justify-between border-b pb-4">
-                <h3 class="font-serif text-2xl font-bold text-slate-900">Complete Your Order</h3>
-                <button onclick="closeCheckoutModal()" class="text-slate-400 hover:text-slate-600 text-xl">
-                    <i class="fa-solid fa-xmark"></i>
-                </button>
-            </div>
-
-            <form onsubmit="finalizeOrder(event)" class="space-y-4">
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                        <label class="block text-sm font-medium text-slate-700 mb-1">Full Name *</label>
-                        <input type="text" id="chk-name" required class="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-patisserie-600">
-                    </div>
-                    <div>
-                        <label class="block text-sm font-medium text-slate-700 mb-1">Phone Number *</label>
-                        <input type="tel" id="chk-phone" required class="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-patisserie-600">
-                    </div>
-                </div>
-                <div>
-                    <label class="block text-sm font-medium text-slate-700 mb-1">Email Address *</label>
-                    <input type="email" id="chk-email" required class="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-patisserie-600">
-                </div>
-
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                        <label class="block text-sm font-medium text-slate-700 mb-1">Ready Date *</label>
-                        <input type="date" id="chk-date" required class="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-patisserie-600 bg-white">
-                    </div>
-                    <div>
-                        <label class="block text-sm font-medium text-slate-700 mb-1">Pickup or Delivery *</label>
-                        <select id="chk-fulfillment" onchange="updateCheckoutFulfillment()" class="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-patisserie-600 bg-white">
-                            <option value="pickup">Store Pickup (Free)</option>
-                            <option value="delivery">Catering Delivery (+$15.00)</option>
-                        </select>
-                    </div>
-                </div>
-
-                <div id="chk-address-box" class="hidden space-y-1">
-                    <label class="block text-sm font-medium text-slate-700">Delivery Address *</label>
-                    <input type="text" id="chk-address" placeholder="Street address, apartment, city" class="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-patisserie-600">
-                </div>
-
-                <div>
-                    <label class="block text-sm font-medium text-slate-700 mb-1">Payment Method</label>
-                    <div class="p-3 bg-patisserie-50 border border-patisserie-200 rounded-xl text-xs text-slate-700 flex items-center justify-between">
-                        <span class="flex items-center gap-2 font-medium"><i class="fa-solid fa-lock text-patisserie-700"></i> Secure Catering Checkout</span>
-                        <span class="text-patisserie-800 font-semibold">Pay upon confirmation / Apple Pay / CC</span>
-                    </div>
-                </div>
-
-                <div class="pt-4 border-t flex justify-end gap-3">
-                    <button type="button" onclick="closeCheckoutModal()" class="px-5 py-2.5 rounded-xl border border-slate-300 text-slate-700 text-sm font-semibold hover:bg-slate-50 transition">Cancel</button>
-                    <button type="submit" class="px-6 py-2.5 rounded-xl bg-patisserie-800 hover:bg-patisserie-900 text-white text-sm font-semibold shadow-md transition">Place Catering Order</button>
-                </div>
-            </form>
+    <!-- Final CTA -->
+    <section class="py-20 px-4">
+        <div class="max-w-4xl mx-auto bg-gradient-to-br from-patisserie-800 to-patisserie-950 rounded-[2rem] p-10 sm:p-14 text-center text-white shadow-2xl reveal">
+            <h2 class="text-3xl sm:text-4xl font-bold">Ready to make someone's day sweeter?</h2>
+            <p class="text-patisserie-200 mt-3 max-w-xl mx-auto">Create your free account in under a minute. Order your favourites, describe a custom cake, and track every step of delivery.</p>
+            <a data-cta href="auth.html?mode=signup" class="inline-flex items-center gap-2 mt-8 bg-white text-patisserie-900 hover:bg-patisserie-100 px-8 py-4 rounded-full font-semibold shadow-lg transition"><i class="fa-solid fa-arrow-right"></i> <span data-cta-label>Create free account</span></a>
+            <p class="text-xs text-patisserie-300 mt-4">Already have an account? <a data-signin href="auth.html?mode=signin" class="underline hover:text-white">Sign in</a></p>
         </div>
-    </div>
+    </section>
 
-    <!-- JavaScript Application Logic -->
+    <div id="site-footer"></div>
+
     <script>
-        // Product Catalog Data
-        const products = [
-            {
-                id: 1,
-                name: "Raspberry Opera Ganache Cake",
-                category: "cakes",
-                price: 78.00,
-                rating: 4.9,
-                reviews: 42,
-                image: "https://images.unsplash.com/photo-1606313564200-e75d5e30476c?auto=format&fit=crop&q=80&w=600",
-                description: "Layers of almond sponge soaked in coffee syrup, French buttercream, dark chocolate ganache, and fresh raspberry puree.",
-                servings: "Serves 8-10"
-            },
-            {
-                id: 2,
-                name: "Golden Vanilla Bean Wedding Tier",
-                category: "cakes",
-                price: 165.00,
-                rating: 5.0,
-                reviews: 88,
-                image: "https://images.unsplash.com/photo-1535141192574-5d4897c13136?auto=format&fit=crop&q=80&w=600",
-                description: "Signature Madagascar vanilla bean chiffon cake with silky Swiss meringue buttercream and edible 24k gold leaf details.",
-                servings: "Serves 20-25"
-            },
-            {
-                id: 3,
-                name: "Artisan French Macaron Tower",
-                category: "pastries",
-                price: 95.00,
-                rating: 4.8,
-                reviews: 64,
-                image: "https://images.unsplash.com/photo-1569864358642-9d1684040f43?auto=format&fit=crop&q=80&w=600",
-                description: "Assorted gourmet macarons including Pistachio, Salted Caramel, Passionfruit, Dark Chocolate, and Rose Petal.",
-                servings: "36 pieces"
-            },
-            {
-                id: 4,
-                name: "Belgian Chocolate Truffle Tarts",
-                category: "pastries",
-                price: 54.00,
-                rating: 4.9,
-                reviews: 31,
-                image: "https://images.unsplash.com/photo-1509440159596-0249088772ff?auto=format&fit=crop&q=80&w=600",
-                description: "Buttery sweet pastry crust filled with silky single-origin dark chocolate ganache and sea salt flakes.",
-                servings: "Box of 12 mini tarts"
-            },
-            {
-                id: 5,
-                name: "Corporate Catering Dessert Platter",
-                category: "platters",
-                price: 130.00,
-                rating: 4.9,
-                reviews: 57,
-                image: "https://images.unsplash.com/photo-1504674900247-0877df9cc836?auto=format&fit=crop&q=80&w=600",
-                description: "An exquisite assortment of mini fruit tarts, eclairs, opera slices, lemon meringue bites, and chocolate truffles.",
-                servings: "Serves 15-20 guests"
-            },
-            {
-                id: 6,
-                name: "Matcha Yuzu Chiffon Gateau",
-                category: "cakes",
-                price: 72.00,
-                rating: 4.7,
-                reviews: 29,
-                image: "https://images.unsplash.com/photo-1588195538326-c5b1e9f80a1b?auto=format&fit=crop&q=80&w=600",
-                description: "Uji ceremonial grade matcha sponge infused with bright citrus yuzu cream and white chocolate pearls.",
-                servings: "Serves 8-10"
-            }
-        ];
+        document.getElementById('promo').textContent = `Free delivery on orders over ${fmt(CONFIG.freeDeliveryOver)} | Baked fresh daily`;
+        document.getElementById('product-grid').innerHTML = PRODUCTS.map(p => UI.productCard(p, 'landing')).join('');
+        document.getElementById('steps').innerHTML = [
+            ['fa-user-plus', 'Create your account', 'Sign up free and get your own private ordering space.'],
+            ['fa-cart-shopping', 'Choose or describe', 'Add favourites to your cart or describe your dream cake in your own words.'],
+            ['fa-credit-card', 'Pay your way', 'Card, mobile money, bank transfer, or pay on delivery or pickup.'],
+            ['fa-location-dot', 'Track to your door', 'Watch your order go from the oven to your doorstep, step by step.']
+        ].map(([ic, t, d], i) => `<div class="reveal bg-white rounded-3xl p-7 shadow-sm border border-patisserie-200 text-center" style="transition-delay:${i * 90}ms">
+            <span class="w-14 h-14 mx-auto rounded-2xl bg-patisserie-100 text-patisserie-800 grid place-items-center text-xl mb-4"><i class="fa-solid ${ic}"></i></span>
+            <p class="text-xs font-bold text-patisserie-600 mb-1">STEP ${i + 1}</p><h3 class="font-serif text-lg font-bold text-slate-900">${t}</h3><p class="text-sm text-slate-600 mt-2">${d}</p></div>`).join('');
+        document.getElementById('gallery-grid').innerHTML = [
+            '1535141192574-5d4897c13136', '1555507036-ab1f4038808a', '1569864358642-9d1684040f43',
+            '1606313564200-e75d5e30476c', '1509440159596-0249088772ff', '1588195538326-c5b1e9f80a1b'
+        ].map((id, i) => `<div class="reveal overflow-hidden rounded-3xl ${i === 0 ? 'row-span-2' : ''} group"><img loading="lazy" src="https://images.unsplash.com/photo-${id}?auto=format&fit=crop&q=80&w=700" alt="Tima's BAKES creation ${i + 1}" class="w-full h-full min-h-[10rem] object-cover group-hover:scale-110 transition-transform duration-700"></div>`).join('');
+        document.getElementById('review-grid').innerHTML = [
+            ['Amina K.', 'Birthday cake', 'The cake looked exactly like the picture in my head, and it tasted even better. Guests kept asking where it came from!'],
+            ['Daniel M.', 'Office catering', 'Our dessert platter arrived on time and spotless. Tracking the delivery made planning the event stress-free.'],
+            ['Neema S.', 'Wedding tier', 'From describing the design to the final delivery, everything was smooth. Truly a showstopper at our wedding.']
+        ].map(([n, o, q], i) => `<figure class="reveal bg-patisserie-50 rounded-3xl p-7 border border-patisserie-200" style="transition-delay:${i * 90}ms">
+            <div class="text-amber-400 text-sm mb-3">${'<i class="fa-solid fa-star"></i>'.repeat(5)}</div><blockquote class="text-slate-700 leading-relaxed">"${q}"</blockquote>
+            <figcaption class="mt-5 text-sm"><span class="font-bold text-slate-900">${n}</span> <span class="text-slate-500">| ${o}</span></figcaption></figure>`).join('');
+        UI.footer(document.getElementById('site-footer'));
+        UI.reveal();
 
-        let cart = JSON.parse(localStorage.getItem('timasbakes_cart')) || [];
-        let orders = JSON.parse(localStorage.getItem('timasbakes_orders')) || [];
-        let currentFilter = 'all';
-
-        // Initialize App
-        document.addEventListener('DOMContentLoaded', () => {
-            renderProducts('all');
-            updateCartUI();
-            renderOrders();
-
-            // Set minimum date for date inputs to today
-            const todayStr = new Date().toISOString().split('T')[0];
-            const dateInput1 = document.getElementById('custom-date');
-            const dateInput2 = document.getElementById('chk-date');
-            if (dateInput1) dateInput1.min = todayStr;
-            if (dateInput2) dateInput2.min = todayStr;
+        // Adapt call-to-action buttons if the visitor is already signed in
+        Auth.ready().then(() => {
+        const user = Auth.current();
+        if (user) {
+            document.querySelectorAll('[data-cta]').forEach(a => a.setAttribute('href', 'dashboard.html'));
+            document.querySelectorAll('[data-cta-label]').forEach(s => s.textContent = 'Go to my space');
+            document.querySelectorAll('[data-signin]').forEach(a => { a.textContent = 'Hi, ' + user.name.split(' ')[0]; a.setAttribute('href', 'dashboard.html'); });
+            document.querySelectorAll('header [data-cta]').forEach(a => a.textContent = 'My space');
+        }
         });
-
-        function toggleMobileMenu() {
-            const menu = document.getElementById('mobile-menu');
-            menu.classList.toggle('hidden');
-        }
-
-        function filterCategory(cat) {
-            currentFilter = cat;
-            document.querySelectorAll('.cat-btn').forEach(btn => {
-                btn.className = "cat-btn px-6 py-2.5 rounded-full text-sm font-semibold transition-all bg-white text-slate-700 hover:bg-patisserie-100 border border-patisserie-200";
-            });
-            const activeBtn = document.getElementById(`btn-${cat}`);
-            if(activeBtn) {
-                activeBtn.className = "cat-btn px-6 py-2.5 rounded-full text-sm font-semibold transition-all bg-patisserie-800 text-white shadow-sm";
-            }
-            renderProducts(cat);
-        }
-
-        function renderProducts(cat) {
-            const grid = document.getElementById('product-grid');
-            const filtered = cat === 'all' ? products : products.filter(p => p.category === cat);
-
-            grid.innerHTML = filtered.map(p => `
-                <div class="bg-white rounded-3xl overflow-hidden shadow-md hover:shadow-xl border border-patisserie-200/80 transition-all flex flex-col group">
-                    <div class="relative overflow-hidden h-64 bg-slate-100 cursor-pointer" onclick="openItemModal(${p.id})">
-                        <img src="${p.image}" alt="${p.name}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500">
-                        <div class="absolute top-4 right-4 bg-white/90 backdrop-blur-md px-3 py-1 rounded-full text-xs font-bold text-patisserie-900 shadow-sm">
-                            $${p.price.toFixed(2)}
-                        </div>
-                    </div>
-                    <div class="p-6 flex-1 flex flex-col justify-between space-y-4">
-                        <div>
-                            <div class="flex items-center justify-between text-xs text-slate-500 mb-1">
-                                <span class="uppercase tracking-wider font-semibold text-patisserie-700">${p.category}</span>
-                                <span class="flex items-center gap-1"><i class="fa-solid fa-star text-amber-400"></i> ${p.rating} (${p.reviews})</span>
-                            </div>
-                            <h3 class="font-serif text-xl font-bold text-slate-900 group-hover:text-patisserie-700 transition cursor-pointer" onclick="openItemModal(${p.id})">${p.name}</h3>
-                            <p class="text-xs text-patisserie-600 font-medium mt-0.5">${p.servings}</p>
-                            <p class="text-slate-600 text-sm mt-2 line-clamp-2">${p.description}</p>
-                        </div>
-                        <div class="pt-4 border-t border-slate-100 flex items-center justify-between">
-                            <button onclick="openItemModal(${p.id})" class="text-xs font-semibold text-patisserie-800 hover:text-patisserie-900 underline">
-                                View Details
-                            </button>
-                            <button onclick="addToCart(${p.id})" class="bg-patisserie-100 hover:bg-patisserie-800 hover:text-white text-patisserie-900 px-4 py-2.5 rounded-xl text-xs font-semibold transition flex items-center gap-2">
-                                <i class="fa-solid fa-plus"></i> Add to Cart
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            `).join('');
-        }
-
-        // Modal View for Product
-        function openItemModal(id) {
-            const p = products.find(item => item.id === id);
-            if(!p) return;
-            const modal = document.getElementById('item-modal');
-            const content = document.getElementById('modal-content');
-
-            content.innerHTML = `
-                <div class="relative rounded-2xl overflow-hidden h-72 mb-4">
-                    <img src="${p.image}" alt="${p.name}" class="w-full h-full object-cover">
-                    <button onclick="closeItemModal()" class="absolute top-4 right-4 bg-white/80 backdrop-blur-md w-9 h-9 rounded-full flex items-center justify-center text-slate-800 hover:bg-white transition">
-                        <i class="fa-solid fa-xmark"></i>
-                    </button>
-                </div>
-                <div class="space-y-3">
-                    <div class="flex items-center justify-between">
-                        <span class="bg-patisserie-100 text-patisserie-800 text-xs font-semibold px-3 py-1 rounded-full uppercase tracking-wider">${p.category}</span>
-                        <span class="font-serif text-2xl font-bold text-patisserie-900">$${p.price.toFixed(2)}</span>
-                    </div>
-                    <h2 class="font-serif text-2xl font-bold text-slate-900">${p.name}</h2>
-                    <p class="text-xs text-patisserie-700 font-semibold">${p.servings}</p>
-                    <p class="text-slate-600 text-sm leading-relaxed">${p.description}</p>
-
-                    <div class="pt-4 border-t flex items-center justify-between">
-                        <div class="flex items-center gap-1 text-sm font-medium text-slate-700">
-                            <i class="fa-solid fa-star text-amber-400"></i> ${p.rating} / 5.0 (${p.reviews} verified catering reviews)
-                        </div>
-                        <button onclick="addToCart(${p.id}); closeItemModal(); openCartDrawer();" class="bg-patisserie-800 hover:bg-patisserie-900 text-white px-6 py-3 rounded-xl font-semibold text-sm shadow-md transition flex items-center gap-2">
-                            <i class="fa-solid fa-bag-shopping"></i> Add to Order
-                        </button>
-                    </div>
-                </div>
-            `;
-            modal.classList.remove('hidden');
-        }
-
-        function closeItemModal() {
-            document.getElementById('item-modal').classList.add('hidden');
-        }
-
-        // Cart Actions
-        function addToCart(id) {
-            const product = products.find(p => p.id === id);
-            if(!product) return;
-            const existing = cart.find(item => item.id === id && !item.isCustom);
-            if(existing) {
-                existing.quantity += 1;
-            } else {
-                cart.push({...product, quantity: 1, isCustom: false});
-            }
-            saveCart();
-            updateCartUI();
-            showToast(`Added ${product.name} to cart!`);
-        }
-
-        function updateQuantity(index, delta) {
-            cart[index].quantity += delta;
-            if(cart[index].quantity <= 0) {
-                cart.splice(index, 1);
-            }
-            saveCart();
-            updateCartUI();
-        }
-
-        function removeFromCart(index) {
-            cart.splice(index, 1);
-            saveCart();
-            updateCartUI();
-        }
-
-        function saveCart() {
-            localStorage.setItem('timasbakes_cart', JSON.stringify(cart));
-        }
-
-        function updateCartUI() {
-            const badge = document.getElementById('cart-badge');
-            const totalCount = cart.reduce((sum, item) => sum + item.quantity, 0);
-            badge.textContent = totalCount;
-
-            const listEl = document.getElementById('cart-items-list');
-            if(cart.length === 0) {
-                listEl.innerHTML = `
-                    <div class="text-center py-16 space-y-3">
-                        <div class="w-16 h-16 bg-patisserie-100 rounded-full flex items-center justify-center mx-auto text-patisserie-700 text-2xl">
-                            <i class="fa-solid fa-bag-shopping"></i>
-                        </div>
-                        <h4 class="font-serif font-bold text-slate-800 text-lg">Your cart is empty</h4>
-                        <p class="text-xs text-slate-500 max-w-xs mx-auto">Explore our signature collection or design a custom cake to get started.</p>
-                    </div>
-                `;
-                document.getElementById('cart-subtotal').textContent = '$0.00';
-                document.getElementById('cart-fulfillment-fee').textContent = '$0.00';
-                document.getElementById('cart-total').textContent = '$0.00';
-                document.getElementById('checkout-btn').disabled = true;
-                return;
-            }
-
-            document.getElementById('checkout-btn').disabled = false;
-
-            listEl.innerHTML = cart.map((item, idx) => `
-                <div class="py-4 flex gap-4 items-center">
-                    <img src="${item.image || 'https://images.unsplash.com/photo-1578985545062-69928b1d9587?auto=format&fit=crop&q=80&w=200'}" class="w-16 h-16 rounded-xl object-cover border border-patisserie-200">
-                    <div class="flex-1 min-w-0">
-                        <h4 class="font-semibold text-slate-900 text-sm truncate">${item.name}</h4>
-                        <p class="text-xs text-patisserie-700 font-medium">$${item.price.toFixed(2)} ${item.isCustom ? '(Custom)' : ''}</p>
-                        <div class="flex items-center gap-3 mt-2">
-                            <button onclick="updateQuantity(${idx}, -1)" class="w-6 h-6 rounded-lg bg-slate-100 hover:bg-patisserie-200 flex items-center justify-center text-xs font-bold">-</button>
-                            <span class="text-xs font-semibold">${item.quantity}</span>
-                            <button onclick="updateQuantity(${idx}, 1)" class="w-6 h-6 rounded-lg bg-slate-100 hover:bg-patisserie-200 flex items-center justify-center text-xs font-bold">+</button>
-                        </div>
-                    </div>
-                    <div class="text-right">
-                        <p class="font-bold text-slate-900 text-sm">$${(item.price * item.quantity).toFixed(2)}</p>
-                        <button onclick="removeFromCart(${idx})" class="text-xs text-rose-500 hover:text-rose-700 mt-2">Remove</button>
-                    </div>
-                </div>
-            `).join('');
-
-            const subtotal = cart.reduce((sum, item) => sum + (item.price * item.quantity), 0);
-            const fulfillmentFee = 0; // calculated in checkout or defaulted
-            document.getElementById('cart-subtotal').textContent = `$${subtotal.toFixed(2)}`;
-            document.getElementById('cart-fulfillment-fee').textContent = `$${fulfillmentFee.toFixed(2)}`;
-            document.getElementById('cart-total').textContent = `$${(subtotal + fulfillmentFee).toFixed(2)}`;
-        }
-
-        function openCartDrawer() {
-            document.getElementById('cart-drawer').classList.remove('hidden');
-        }
-
-        function closeCartDrawer() {
-            document.getElementById('cart-drawer').classList.add('hidden');
-        }
-
-        // Fulfillment Toggle in Custom Form
-        function toggleFulfillment(type) {
-            const addrContainer = document.getElementById('delivery-address-container');
-            if(type === 'delivery') {
-                addrContainer.classList.remove('hidden');
-                document.getElementById('custom-address').required = true;
-            } else {
-                addrContainer.classList.add('hidden');
-                document.getElementById('custom-address').required = false;
-            }
-        }
-
-        // Handle Custom Pastry / Cake Order Submission
-        function handleCustomOrder(e) {
-            e.preventDefault();
-            const desc = document.getElementById('custom-desc').value;
-            const occasion = document.getElementById('custom-occasion').value;
-            const servings = document.getElementById('custom-servings').value;
-            const date = document.getElementById('custom-date').value;
-            const time = document.getElementById('custom-time').value;
-            const fulfillment = document.querySelector('input[name="fulfillment"]:checked').value;
-            const address = document.getElementById('custom-address').value;
-            const name = document.getElementById('cust-name').value;
-            const email = document.getElementById('cust-email').value;
-            const phone = document.getElementById('cust-phone').value;
-
-            // Estimate price based on serving option
-            let estPrice = 120.00;
-            if(servings.includes('85')) estPrice = 85.00;
-            else if(servings.includes('140')) estPrice = 140.00;
-            else if(servings.includes('250')) estPrice = 250.00;
-            else if(servings.includes('380')) estPrice = 380.00;
-
-            const customItem = {
-                id: 'custom_' + Date.now(),
-                name: `Custom ${occasion} Creation`,
-                category: 'Custom Bespoke',
-                price: estPrice,
-                quantity: 1,
-                isCustom: true,
-                image: 'https://images.unsplash.com/photo-1578985545062-69928b1d9587?auto=format&fit=crop&q=80&w=600',
-                description: `${desc} (${servings})`,
-                details: { occasion, date, time, fulfillment, address, name, email, phone }
-            };
-
-            cart.push(customItem);
-            saveCart();
-            updateCartUI();
-
-            // Reset form & open cart
-            document.getElementById('custom-form').reset();
-            openCartDrawer();
-            showToast('Custom pastry request added to cart successfully!');
-        }
-
-        // Checkout Modal & Fulfillment
-        function openCheckoutModal() {
-            if(cart.length === 0) return;
-            closeCartDrawer();
-            document.getElementById('checkout-modal').classList.remove('hidden');
-        }
-
-        function closeCheckoutModal() {
-            document.getElementById('checkout-modal').classList.add('hidden');
-        }
-
-        function updateCheckoutFulfillment() {
-            const val = document.getElementById('chk-fulfillment').value;
-            const box = document.getElementById('chk-address-box');
-            if(val === 'delivery') {
-                box.classList.remove('hidden');
-                document.getElementById('chk-address').required = true;
-            } else {
-                box.classList.add('hidden');
-                document.getElementById('chk-address').required = false;
-            }
-        }
-
-        function finalizeOrder(e) {
-            e.preventDefault();
-            const name = document.getElementById('chk-name').value;
-            const phone = document.getElementById('chk-phone').value;
-            const email = document.getElementById('chk-email').value;
-            const date = document.getElementById('chk-date').value;
-            const fulfillment = document.getElementById('chk-fulfillment').value;
-            const address = document.getElementById('chk-address').value;
-
-            const subtotal = cart.reduce((sum, item) => sum + (item.price * item.quantity), 0);
-            const deliveryFee = fulfillment === 'delivery' ? 15.00 : 0;
-            const total = subtotal + deliveryFee;
-
-            const order = {
-                orderId: 'TB-' + Math.floor(100000 + Math.random() * 900000),
-                date: new Date().toLocaleDateString(),
-                readyDate: date,
-                customer: { name, phone, email, fulfillment, address },
-                items: [...cart],
-                subtotal,
-                deliveryFee,
-                total,
-                status: 'Confirmed & Baking Scheduled'
-            };
-
-            orders.unshift(order);
-            localStorage.setItem('timasbakes_orders', JSON.stringify(orders));
-
-            // Clear cart
-            cart = [];
-            saveCart();
-            updateCartUI();
-            closeCheckoutModal();
-            renderOrders();
-
-            // Show Success Notification / Scroll to Orders
-            showToast(`Order ${order.orderId} placed successfully!`);
-            document.getElementById('orders').scrollIntoView({ behavior: 'smooth' });
-        }
-
-        function renderOrders() {
-            const container = document.getElementById('orders-container');
-            if(orders.length === 0) {
-                container.innerHTML = `
-                    <div class="bg-white rounded-3xl p-8 text-center border border-patisserie-200">
-                        <p class="text-slate-500 text-sm">No recent orders placed in this browser session yet.</p>
-                    </div>
-                `;
-                return;
-            }
-
-            container.innerHTML = orders.map(o => `
-                <div class="bg-white rounded-3xl p-6 sm:p-8 shadow-md border border-patisserie-200 space-y-4">
-                    <div class="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-slate-100 gap-2">
-                        <div>
-                            <span class="bg-patisserie-100 text-patisserie-800 text-xs font-semibold px-3 py-1 rounded-full uppercase tracking-wider">${o.orderId}</span>
-                            <h3 class="font-serif text-xl font-bold text-slate-900 mt-2">Catering Order for ${o.customer.name}</h3>
-                            <p class="text-xs text-slate-500">Placed on ${o.date} &bull; Ready for ${o.customer.fulfillment === 'delivery' ? 'Delivery' : 'Pickup'} on <span class="font-semibold text-slate-700">${o.readyDate}</span></p>
-                        </div>
-                        <div class="flex items-center gap-2">
-                            <span class="px-3 py-1 bg-emerald-100 text-emerald-800 rounded-full text-xs font-semibold flex items-center gap-1.5">
-                                <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span> ${o.status}
-                            </span>
-                        </div>
-                    </div>
-
-                    <div class="space-y-3">
-                        <h4 class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Ordered Items</h4>
-                        <div class="divide-y divide-slate-100">
-                            ${o.items.map(item => `
-                                <div class="py-2.5 flex justify-between items-center text-sm">
-                                    <div class="flex items-center gap-3">
-                                        <span class="font-semibold text-patisserie-900">${item.quantity}x</span>
-                                        <div>
-                                            <p class="font-medium text-slate-800">${item.name}</p>
-                                            ${item.description ? `<p class="text-xs text-slate-500 line-clamp-1">${item.description}</p>` : ''}
-                                        </div>
-                                    </div>
-                                    <span class="font-semibold text-slate-900">$${(item.price * item.quantity).toFixed(2)}</span>
-                                </div>
-                            `).join('')}
-                        </div>
-                    </div>
-
-                    <div class="pt-4 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-4">
-                        <div class="text-xs text-slate-500">
-                            ${o.customer.fulfillment === 'delivery' ? `<p><i class="fa-solid fa-truck-fast text-patisserie-700"></i> Deliver to: ${o.customer.address}</p>` : '<p><i class="fa-solid fa-store text-patisserie-700"></i> Pickup at 742 Evergreen Terrace Bakery</p>'}
-                        </div>
-                        <div class="text-right">
-                            <p class="text-xs text-slate-500">Total Paid / Due</p>
-                            <p class="font-serif text-xl font-bold text-patisserie-900">$${o.total.toFixed(2)}</p>
-                        </div>
-                    </div>
-                </div>
-            `).join('');
-        }
-
-        function showToast(message) {
-            const toast = document.createElement('div');
-            toast.className = 'fixed bottom-6 right-6 z-50 bg-patisserie-900 text-white px-6 py-3.5 rounded-2xl shadow-2xl flex items-center gap-3 animate-in fade-in slide-in-from-bottom-5 duration-300';
-            toast.innerHTML = `<i class="fa-solid fa-circle-check text-patisserie-300"></i> <span class="text-sm font-medium">${message}</span>`;
-            document.body.appendChild(toast);
-            setTimeout(() => {
-                toast.style.opacity = '0';
-                setTimeout(() => toast.remove(), 300);
-            }, 3500);
-        }
     </script>
 </body>
 </html>
