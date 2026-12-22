@@ -1,0 +1,61 @@
+name: Deploy Tima's BAKES to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Stamp cache-busting version on local assets
+        env:
+          ASSET_VER: ${{ github.sha }}
+        run: |
+          python3 - <<'PY'
+          import os, re, glob
+
+          ver = os.environ["ASSET_VER"][:8]
+          html_files = glob.glob("**/*.html", recursive=True)
+          pattern = re.compile(r'((?:src|href)=["\'])(js/[^"\'?#]+|css/[^"\'?#]+)(?:[?#][^"\']*)?(["\'])')
+
+          for path in html_files:
+              with open(path, "r", encoding="utf-8") as f:
+                  content = f.read()
+              updated = pattern.sub(rf'\1\2?v={ver}\3', content)
+              if updated != content:
+                  with open(path, "w", encoding="utf-8") as f:
+                      f.write(updated)
+          PY
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: .
+
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/configure-pages@v5
+      - run: actions/deploy-pages@v4
+        with:
+          artifact_name: github-pages
