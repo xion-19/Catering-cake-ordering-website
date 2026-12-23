@@ -17,9 +17,9 @@ const sb = SB_READY ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_K
 /* ---------- Business settings: edit these ---------- */
 const CONFIG = {
   brand: "Tima's BAKES",
-  whatsapp: '255000000000',                 // digits only, with country code (no +)
-  phone: '+255 000 000 000',
-  email: 'orders@timasbakes.com',
+  whatsapp: '255696700272',                 // digits only, with country code (no +)
+  phone: '+255 696 700 272',
+  email: 'frayaan2019@gmail.com',
   address: 'Your bakery street address, City',
   hours: ['Monday - Saturday: 7:00 AM - 7:00 PM', 'Sunday: 8:00 AM - 4:00 PM'],
   deliveryFee: 35000,                       // TZS (the live value comes from the server's settings table)
