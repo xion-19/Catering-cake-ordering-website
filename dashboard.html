@@ -97,6 +97,20 @@
     </aside>
 </div>
 
+<!-- Review modal -->
+<div id="review-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4">
+    <div class="absolute inset-0 bg-slate-900/60 backdrop-blur-sm" onclick="closeReview(true)"></div>
+    <div class="relative bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 shadow-2xl space-y-4 text-center">
+        <span class="w-14 h-14 mx-auto rounded-full bg-amber-100 text-amber-500 grid place-items-center text-2xl"><i class="fa-solid fa-star"></i></span>
+        <h2 class="font-serif text-2xl font-bold text-slate-900">How was your order?</h2>
+        <p class="text-sm text-slate-500">Order <span id="rv-code"></span> was delivered. Your honest review helps other customers.</p>
+        <div id="rv-stars" class="flex justify-center gap-1"></div>
+        <textarea id="rv-text" rows="4" maxlength="600" class="field text-sm text-left" placeholder="Tell us about the taste, the look and the delivery (at least 10 characters)"></textarea>
+        <button id="rv-go" onclick="submitReviewModal()" class="w-full bg-patisserie-800 hover:bg-patisserie-900 text-white py-3.5 rounded-xl font-semibold disabled:opacity-60">Submit review</button>
+        <button onclick="closeReview(true)" class="text-sm font-semibold text-slate-500 hover:text-slate-700">Maybe later</button>
+    </div>
+</div>
+
 <!-- Pay now modal -->
 <div id="pay-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4">
     <div class="absolute inset-0 bg-slate-900/60 backdrop-blur-sm" onclick="closePay()"></div>
@@ -240,29 +254,51 @@
         try { ordersCache = await Orders.mine(); ordersLoaded = true; try { myReviews = await Reviews.mine(); } catch {} }
         catch (err) { console.error(err); if (!ordersLoaded) UI.toast('Could not load your orders. Please check your connection.', 'error'); }
         updateActiveCount(); if (currentTab === 'orders') renderOrders();
+        maybePromptReview();
     }
     function updateActiveCount() {
         const n = ordersCache.filter(o => !Orders.started(o) || Orders.stage(o) < 4).length, b = document.getElementById('active-count');
         b.textContent = n; b.classList.toggle('hidden', n === 0);
     }
+    /* ----- reviews: a popup invites customers to review delivered orders ----- */
+    const eligibleForReview = o => Orders.started(o) && Orders.stage(o) === 4 && !['awaiting_transfer', 'pending_payment', 'transfer_reported'].includes(o.payment.status);
+    const reviewable = o => eligibleForReview(o) && !myReviews.some(r => r.order_id === o.uuid);
+    const dismissedReviews = () => { try { return JSON.parse(localStorage.getItem('tb_review_dismissed') || '[]'); } catch { return []; } };
+    let reviewFor = null, reviewRating = 0;
+
     function reviewBlock(o) {
         const r = myReviews.find(x => x.order_id === o.uuid);
         if (r) return `<div class="rounded-2xl bg-green-50 border border-green-200 p-4 text-sm"><p class="font-semibold text-green-800">Thanks for your review!</p><p class="text-xs text-green-700">${r.approved ? 'It is now shown on our homepage.' : 'It will appear on our homepage once the bakery approves it.'}</p></div>`;
-        if (['awaiting_transfer', 'pending_payment', 'transfer_reported'].includes(o.payment.status)) return '';
-        const d = reviewDraft[o.id] || { rating: 0, text: '' };
-        return `<div class="rounded-2xl bg-patisserie-50 border border-patisserie-200 p-4 space-y-2"><p class="font-semibold text-patisserie-900">How was your order?</p>
-            <div class="flex gap-1 text-2xl">${[1, 2, 3, 4, 5].map(n => `<button type="button" onclick="setRating('${o.id}',${n})" class="${n <= d.rating ? 'text-amber-400' : 'text-slate-300'} hover:text-amber-400" aria-label="${n} stars"><i class="fa-solid fa-star"></i></button>`).join('')}</div>
-            <textarea data-review rows="3" maxlength="600" oninput="setReviewText('${o.id}', this.value)" class="field text-sm" placeholder="Tell others about the taste, look and delivery (at least 10 characters)">${esc(d.text)}</textarea>
-            <button onclick="submitReview('${o.id}')" class="bg-patisserie-800 hover:bg-patisserie-900 text-white px-4 py-2 rounded-lg text-xs font-semibold">Submit review</button></div>`;
+        if (!eligibleForReview(o)) return '';
+        return `<button onclick="openReview('${o.id}')" class="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-amber-400 hover:bg-amber-500 text-slate-900 px-5 py-2.5 rounded-xl text-sm font-bold shadow-sm"><i class="fa-solid fa-star"></i> Leave a review</button>`;
     }
-    function setRating(id, n) { (reviewDraft[id] = reviewDraft[id] || { rating: 0, text: '' }).rating = n; renderOrders(); }
-    function setReviewText(id, v) { (reviewDraft[id] = reviewDraft[id] || { rating: 0, text: '' }).text = v; }
-    async function submitReview(id) {
-        const o = ordersCache.find(x => x.id === id), d = reviewDraft[id] || { rating: 0, text: '' };
-        if (!d.rating) return UI.toast('Please choose a star rating.', 'error');
-        if (d.text.trim().length < 10) return UI.toast('Please write at least 10 characters.', 'error');
-        try { await Reviews.add(o.uuid, d.rating, d.text.trim()); delete reviewDraft[id]; UI.toast('Thank you! Your review was sent for approval.', 'success'); await refreshOrders(); }
+    function renderStars() {
+        document.getElementById('rv-stars').innerHTML = [1, 2, 3, 4, 5].map(n => `<button type="button" onclick="pickStar(${n})" class="text-4xl transition ${n <= reviewRating ? 'text-amber-400' : 'text-slate-300'} hover:text-amber-400" aria-label="${n} star${n > 1 ? 's' : ''}"><i class="fa-solid fa-star"></i></button>`).join('');
+    }
+    function pickStar(n) { reviewRating = n; renderStars(); }
+    function openReview(id) {
+        const o = ordersCache.find(x => x.id === id); if (!o) return;
+        reviewFor = o; reviewRating = 0; document.getElementById('rv-text').value = ''; document.getElementById('rv-code').textContent = o.id;
+        renderStars(); const m = document.getElementById('review-modal'); m.classList.remove('hidden'); m.classList.add('flex');
+    }
+    function closeReview(dismiss) {
+        const m = document.getElementById('review-modal'); m.classList.add('hidden'); m.classList.remove('flex');
+        if (dismiss && reviewFor) { try { localStorage.setItem('tb_review_dismissed', JSON.stringify([...new Set([...dismissedReviews(), reviewFor.id])])); } catch {} }
+        reviewFor = null;
+    }
+    async function submitReviewModal() {
+        const text = document.getElementById('rv-text').value.trim();
+        if (!reviewRating) return UI.toast('Please tap a star rating.', 'error');
+        if (text.length < 10) return UI.toast('Please write at least 10 characters.', 'error');
+        const btn = document.getElementById('rv-go'); btn.disabled = true; btn.textContent = 'Sending...';
+        try { await Reviews.add(reviewFor.uuid, reviewRating, text); closeReview(false); UI.toast('Thank you! Your review was sent to the bakery for approval.', 'success'); await refreshOrders(); }
         catch (err) { UI.toast(err.message, 'error'); }
+        btn.disabled = false; btn.textContent = 'Submit review';
+    }
+    function maybePromptReview() {          // pops up once per delivered order, until reviewed or dismissed
+        if (reviewFor) return;
+        const o = ordersCache.find(x => reviewable(x) && !dismissedReviews().includes(x.id));
+        if (o && ['pay-modal', 'item-modal'].every(id => document.getElementById(id).classList.contains('hidden'))) openReview(o.id);
     }
 
     /* ----- pay for an order that is still waiting for payment ----- */
@@ -316,7 +352,7 @@
             return `<article class="bg-white rounded-3xl border ${placedCode === o.id ? 'border-patisserie-600 ring-4 ring-patisserie-100' : 'border-patisserie-200'} shadow-sm overflow-hidden">
                 <button onclick="toggleOrder('${o.id}')" class="w-full text-left p-5 sm:p-6 flex flex-wrap items-center justify-between gap-3">
                     <div><p class="font-serif text-lg font-bold text-slate-900">Order ${o.id}</p><p class="text-xs text-slate-500">${new Date(o.createdAt).toLocaleString()} | ${o.items.reduce((n, i) => n + i.qty, 0)} item(s) | ${fmt(o.total)}</p></div>
-                    <div class="flex items-center gap-3"><span class="text-xs font-bold px-3 py-1 rounded-full ${badge}">${Orders.statusLabel(o)}</span><i class="fa-solid fa-chevron-${open ? 'up' : 'down'} text-slate-400"></i></div></button>
+                    <div class="flex items-center gap-3">${reviewable(o) ? '<span class="text-xs font-bold px-3 py-1 rounded-full bg-amber-100 text-amber-800"><i class="fa-solid fa-star"></i> Rate us</span>' : ''}<span class="text-xs font-bold px-3 py-1 rounded-full ${badge}">${Orders.statusLabel(o)}</span><i class="fa-solid fa-chevron-${open ? 'up' : 'down'} text-slate-400"></i></div></button>
                 ${open ? `<div class="px-5 sm:px-6 pb-6 grid md:grid-cols-2 gap-8 border-t border-slate-100 pt-6">
                     <div>${UI.timeline(o)}</div>
                     <div class="space-y-4 text-sm">
@@ -337,7 +373,7 @@
                     </div></div>` : ''}</article>`;
         }).join('');
     }
-        document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeCart(); closeItemModal(); closePay(); } });
+        document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeCart(); closeItemModal(); closePay(); closeReview(true); } });
     UI.footer(document.getElementById('site-footer'));
     Auth.requireLogin().then(u => { if (!u) return; user = u; document.body.classList.remove('auth-pending'); init(); });
 </script>
