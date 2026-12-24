@@ -37,3 +37,11 @@ There is no payment gateway. Every order is paid by arrangement on WhatsApp:
 ## Good to know
 - Supabase's built-in email sender has a **low hourly limit**. Before launch, add your own SMTP provider (**Authentication -> Emails / SMTP settings**).
 - A card/mobile money gateway can be added later. The earlier Flutterwave version is kept in this repository's history (branch `feature/server-pricing-and-payments`).
+
+## Photo uploads from the admin page
+Run **`supabase/003_photo_uploads.sql`** once in the SQL Editor (it only adds new things and is safe at any time). It creates the photo storage and the gallery table.
+
+Then, in **admin.html**:
+- **Menu & prices:** each item has an **Upload photo** button. Pick a photo from your phone or computer. It is shrunk and cropped to the tile shape automatically and goes live straight away. Use the **Crop** choice (middle / top / bottom) to decide which part of a tall photo stays in view. Items without a photo show a neat "Photo coming soon" tile. There is also a **Delete** button, and "Visible on the menu" hides an item without deleting it.
+- **Gallery:** add or remove the photos in the homepage gallery (up to 9 are shown).
+- Only admin accounts can upload. Anyone can view the photos.
