@@ -56,3 +56,12 @@ body.page-leave { opacity: 0; transform: translateY(-6px); transition: opacity .
 
 /* Hide protected pages until the session check finishes (avoids a flash of content) */
 body.auth-pending main, body.auth-pending #site-footer { visibility: hidden; }
+
+/* Sign-in page slideshow (js/slideshow.js) */
+#slides .slide { position: absolute; inset: 0; background-size: cover; background-position: center; opacity: 0; transform: scale(1);
+  transition: opacity 1.4s ease-in-out, transform 8s linear; will-change: opacity, transform; }
+#slides .slide.active { opacity: 1; transform: scale(1.07); }
+#slide-dots button { width: .55rem; height: .55rem; border-radius: 9999px; background: rgba(255,255,255,.45); border: 0; padding: 0; cursor: pointer; transition: all .3s; }
+#slide-dots button:hover { background: rgba(255,255,255,.8); }
+#slide-dots button.active { background: #fff; width: 1.6rem; }
+@media (prefers-reduced-motion: reduce) { #slides .slide { transition: none; transform: none !important; } }
