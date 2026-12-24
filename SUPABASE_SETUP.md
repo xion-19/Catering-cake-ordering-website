@@ -1,8 +1,8 @@
-# Supabase & payments setup
+# Supabase setup
 
-Supabase and Flutterwave rename menu items from time to time. If a label below differs slightly in your dashboard, look for the closest match.
+Supabase renames menu items from time to time. If a label below differs slightly in your dashboard, look for the closest match.
 
-## Part 1: Database and sign-in (Phase 2, done)
+## Part 1: Database and sign-in
 1. **SQL Editor -> New query**: run all of `supabase/schema.sql`.
 2. **Authentication -> Sign In / Providers -> Email**: enable it and keep **Confirm email** ON.
 3. **Authentication -> URL Configuration**: Site URL `https://xion-19.github.io/Catering-cake-ordering-website/`, and add `https://xion-19.github.io/Catering-cake-ordering-website/**` under Redirect URLs.
@@ -11,39 +11,29 @@ Supabase and Flutterwave rename menu items from time to time. If a label below d
    ```sql
    update profiles set role = 'admin' where id = (select id from auth.users where email = 'YOUR_EMAIL_HERE');
    ```
+   To make the bakery owner an admin as well, repeat with her email address.
 
-## Part 2: Server-side pricing, menu manager and reviews (Phase 3)
-Run **`supabase/002_server_pricing_and_reviews.sql`** once in the SQL Editor.
-It creates the `products`, `custom_sizes` and `settings` tables (seeded with the current menu), the `place_order()` function that prices every order on the server, and the `reviews` table. After this, customers can no longer insert orders directly, and prices can only be changed by an admin (**admin.html -> Menu & prices**).
+## Part 2: Server-side pricing, menu manager and reviews
+Run **`supabase/002_server_pricing_and_reviews.sql`** once in the SQL Editor, **at the same moment you merge this branch into `main`**.
+It creates the menu, custom sizes and settings tables, the `place_order()` function that prices every order on the server, and the `reviews` table.
+It also stops customers inserting orders directly, so the *old* checkout code on `main` stops working once it is run. Run it only together with the merge.
 
-## Part 3: Flutterwave payments
-Cards and Tanzania mobile money (M-Pesa, Mixx by Yas/Tigo, Airtel, HaloPesa) are collected by two Supabase Edge Functions in `supabase/functions/`. Your Flutterwave secret key lives only in Supabase, never in the website.
-
-1. **Flutterwave account.** Sign up as a **Tanzania** business and complete verification. Use **Test mode** first.
-2. **Pick a webhook secret hash.** Invent a long random string (e.g. 40+ characters). You will enter it in two places.
-3. **Flutterwave dashboard -> Settings -> Webhooks**: set the URL to
-   `https://auybmusrcusiaubfmkqe.supabase.co/functions/v1/flutterwave-webhook` and the secret hash from step 2.
-4. **Supabase -> Edge Functions -> Secrets** (or `supabase secrets set`): add
-   - `FLW_SECRET_KEY` = your Flutterwave **test** secret key
-   - `FLW_SECRET_HASH` = the secret hash from step 2
-   - `SITE_URL` = `https://xion-19.github.io/Catering-cake-ordering-website`
-5. **Deploy the two functions.**
-   - With the CLI: `supabase login`, `supabase link --project-ref auybmusrcusiaubfmkqe`, then
-     `supabase functions deploy create-payment` and `supabase functions deploy flutterwave-webhook --no-verify-jwt`.
-   - Or in the dashboard: **Edge Functions -> Deploy a new function**, paste each `index.ts`. For `flutterwave-webhook`, switch **Verify JWT** OFF.
-6. **Test in test mode.** Place a card order and a mobile money order. Flutterwave's test mode auto-approves Tanzania mobile money after a few seconds. The order should flip to **Paid** and tracking should start. Check **Edge Functions -> Logs** if it does not.
-7. **Go live.** Replace the test secret key with the live one, update the webhook to the live settings, and repeat one small real order.
-
-### Revenue split (optional, OFF by default, untested)
-The payment function can split a payment to a Flutterwave **subaccount**. To enable: create the subaccount in Flutterwave (the split type and value are set on the subaccount), then add the secret `FLW_SPLIT_SUBACCOUNT_ID`. Before enabling, confirm with Flutterwave support that your Tanzania merchant account can split TZS payments to your recipient (bank account or another Flutterwave account), how currency conversion and settlement work, and what fees apply. Put the revenue-share agreement with the bakery in writing.
+## How payment works (WhatsApp)
+There is no payment gateway. Every order is paid by arrangement on WhatsApp:
+1. The customer places the order. It is saved with a server-calculated price and a reference such as `TB-4F9K2A`, with status **Awaiting payment confirmation**.
+2. The site opens the bakery's WhatsApp chat (number in `CONFIG.whatsapp` in `js/app.js`) with the order summary ready to send.
+3. The bakery replies with her payment details and the customer pays.
+4. When the money has really arrived (check your own mobile money or bank message, matching the amount and the order code, and do not rely on a screenshot alone), open **admin.html**, expand the order and press **Confirm payment & approve order**. The customer then sees the order as **Confirmed** and can follow its progress.
+5. Move the order through Baking, Out for delivery and Delivered from the same admin page. After delivery the customer is invited to leave a review.
+6. Orders that are never paid can be cancelled with **Cancel order**.
 
 ## Test checklist
 - [ ] Sign up -> confirmation email -> signed in
-- [ ] Order with card and with mobile money -> becomes Paid automatically
-- [ ] Bank transfer and pay-on-delivery orders still work
+- [ ] Place an order -> WhatsApp opens with the summary -> order shows "Awaiting payment confirmation"
+- [ ] Admin approves it -> customer's page updates to Confirmed without a refresh
 - [ ] Changing a price in the admin page changes what new customers are charged
 - [ ] A customer cannot see another customer's orders
 
 ## Good to know
 - Supabase's built-in email sender has a **low hourly limit**. Before launch, add your own SMTP provider (**Authentication -> Emails / SMTP settings**).
-- If a customer closes the page before paying, the order stays "Payment pending" and they can pay from **My orders -> Pay now**.
+- A card/mobile money gateway can be added later. The earlier Flutterwave version is kept in this repository's history (branch `feature/server-pricing-and-payments`).
