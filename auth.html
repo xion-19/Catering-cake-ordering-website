@@ -17,9 +17,10 @@
 <div class="min-h-screen grid lg:grid-cols-2">
 
     <!-- Visual panel -->
-    <aside class="relative hidden lg:block">
-        <img src="https://images.unsplash.com/photo-1535141192574-5d4897c13136?auto=format&fit=crop&q=80&w=1200" alt="" class="absolute inset-0 w-full h-full object-cover">
+    <aside class="relative hidden lg:block overflow-hidden bg-gradient-to-br from-patisserie-800 to-patisserie-950">
+        <div id="slides" class="absolute inset-0" aria-hidden="true"></div>
         <div class="absolute inset-0 bg-gradient-to-t from-patisserie-950/90 via-patisserie-950/40 to-patisserie-950/20"></div>
+        <div class="absolute inset-x-0 top-0 h-44 bg-gradient-to-b from-black/40 to-transparent"></div>
         <div class="relative h-full flex flex-col justify-between p-12 text-white">
             <a href="index.html" class="flex items-center gap-3"><img src="logo.webp" alt="" class="w-12 h-12 rounded-full object-cover"><span class="font-serif text-2xl font-bold">Tima's BAKES</span></a>
             <div class="max-w-md">
@@ -31,6 +32,7 @@
                 </ul>
             </div>
         </div>
+        <div id="slide-dots" class="absolute bottom-8 right-10 z-10 flex items-center gap-2"></div>
     </aside>
 
     <!-- Form panel -->
@@ -221,5 +223,6 @@
         } else if (params.get('confirmed')) { UI.toast('Email confirmed. You can sign in now.', 'success'); }
     })();
 </script>
+<script src="js/slideshow.js"></script>
 </body>
 </html>
