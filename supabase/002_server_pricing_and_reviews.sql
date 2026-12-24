@@ -70,14 +70,16 @@ grant select on products, custom_sizes, settings to anon, authenticated;
 -- ==================== Payment fields on orders ====================
 alter table orders add column if not exists payment_ref text;      -- Flutterwave transaction id / reference
 alter table orders add column if not exists paid_at timestamptz;
--- payment_status values: pending_payment | paid | awaiting_transfer | transfer_reported | pay_on_delivery | pay_on_pickup
+-- payment_status values now: awaiting_payment (customer pays the bakery on WhatsApp) | paid (bakery approved) | cancelled
+-- (older orders may still hold awaiting_transfer | transfer_reported | pay_on_delivery | pay_on_pickup)
 
 -- ==================== place_order(): the server prices every order ====================
 -- The browser sends WHAT was ordered (product ids, quantities, custom size ids). Prices, delivery fee,
 -- totals, payment label and status are all decided here and cannot be tampered with from the browser.
+drop function if exists place_order(jsonb, text, text, date, text, text, jsonb, text, text);
 create or replace function place_order(
   p_items jsonb, p_fulfilment text, p_address text, p_date date, p_time text,
-  p_notes text, p_contact jsonb, p_method text, p_network text default null
+  p_notes text, p_contact jsonb
 ) returns orders
 language plpgsql security definer set search_path = public
 as $$
@@ -158,15 +160,9 @@ begin
     if v_sub < coalesce(v_free, 400000) then v_fee := coalesce(v_fee_setting, 35000); end if;
   end if;
 
-  if p_method = 'card' then v_label := 'Card'; v_pstatus := 'pending_payment';
-  elsif p_method = 'mobile' then
-    v_label := 'Mobile money' || case when coalesce(p_network,'') <> '' then ' (' || left(p_network, 40) || ')' else '' end;
-    v_pstatus := 'pending_payment';
-  elsif p_method = 'bank' then v_label := 'Bank transfer'; v_pstatus := 'awaiting_transfer';
-  elsif p_method = 'cod' then
-    v_label := case when p_fulfilment = 'delivery' then 'Pay on delivery' else 'Pay on pickup' end;
-    v_pstatus := case when p_fulfilment = 'delivery' then 'pay_on_delivery' else 'pay_on_pickup' end;
-  else raise exception 'Invalid payment method.'; end if;
+  -- Every order is paid by arrangement with the bakery on WhatsApp; she approves it from the admin page.
+  v_label := 'WhatsApp (arranged with the bakery)';
+  v_pstatus := 'awaiting_payment';
 
   loop
     v_try := v_try + 1;
@@ -186,8 +182,11 @@ begin
   return v_row;
 end $$;
 
-revoke all on function place_order(jsonb, text, text, date, text, text, jsonb, text, text) from public;
-grant execute on function place_order(jsonb, text, text, date, text, text, jsonb, text, text) to authenticated;
+revoke all on function place_order(jsonb, text, text, date, text, text, jsonb) from public;
+grant execute on function place_order(jsonb, text, text, date, text, text, jsonb) to authenticated;
+
+-- The old bank-transfer helper is no longer used
+drop function if exists report_transfer(text);
 
 -- Customers can no longer insert orders directly: everything goes through place_order()
 drop policy if exists "create own orders" on orders;

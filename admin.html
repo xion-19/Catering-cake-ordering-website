@@ -53,7 +53,7 @@
     const open = new Set();
     const FILTERS = [['new', 'Needs attention'], ['active', 'In progress'], ['done', 'Completed'], ['all', 'All']];
     const isDone = o => Orders.started(o) && Orders.stage(o) === 4;
-    const needsAttention = o => !isDone(o) && (['awaiting_transfer', 'transfer_reported'].includes(o.payment.status) || Orders.stage(o) === 0);
+    const needsAttention = o => o.payment.status !== 'cancelled' && !isDone(o) && (!Orders.started(o) || Orders.stage(o) === 0);
     const matches = {
         new: needsAttention,
         active: o => !isDone(o) && Orders.stage(o) > 0 && Orders.started(o),
@@ -68,7 +68,7 @@
 
     function stats() {
         const n = f => all.filter(matches[f]).length;
-        const awaiting = all.filter(o => ['awaiting_transfer', 'transfer_reported'].includes(o.payment.status) && !isDone(o)).length;
+        const awaiting = all.filter(o => !Orders.started(o) && o.payment.status !== 'cancelled').length;
         const today = all.filter(o => new Date(o.createdAt).toDateString() === new Date().toDateString()).length;
         const tile = (label, val, icon, tone) => `<div class="bg-white rounded-2xl border border-patisserie-200 p-5 shadow-sm"><div class="flex items-center justify-between"><p class="text-xs font-semibold uppercase tracking-wider text-slate-500">${label}</p><span class="w-9 h-9 rounded-xl grid place-items-center ${tone}"><i class="fa-solid ${icon}"></i></span></div><p class="font-serif text-3xl font-bold text-slate-900 mt-2">${val}</p></div>`;
         document.getElementById('stats').innerHTML =
@@ -89,9 +89,9 @@
 
     function orderCard(o) {
         const st = Orders.stage(o), started = Orders.started(o), steps = Orders.steps(o), isOpen = open.has(o.id);
-        const badge = isDone(o) ? 'bg-green-100 text-green-700' : !started ? 'bg-amber-100 text-amber-700' : 'bg-patisserie-100 text-patisserie-800';
+        const badge = o.payment.status === 'cancelled' ? 'bg-red-100 text-red-700' : isDone(o) ? 'bg-green-100 text-green-700' : !started ? 'bg-amber-100 text-amber-700' : 'bg-patisserie-100 text-patisserie-800';
         const payTone = o.payment.status === 'paid' ? 'text-green-700' : o.payment.status === 'transfer_reported' ? 'text-amber-700' : 'text-slate-600';
-        const needsPay = o.payment.status !== 'paid';
+        const cancelled = o.payment.status === 'cancelled', awaiting = !started && !cancelled, needsPay = o.payment.status !== 'paid' && !cancelled;
         return `<article class="bg-white rounded-3xl border ${needsAttention(o) ? 'border-amber-300' : 'border-patisserie-200'} shadow-sm overflow-hidden">
             <button onclick="toggle('${o.id}')" class="w-full text-left p-5 flex flex-wrap items-center justify-between gap-3">
                 <div><p class="font-serif text-lg font-bold text-slate-900">${o.id} <span class="font-sans text-sm font-medium text-slate-500">| ${esc(o.contact.name || 'Customer')}</span></p>
@@ -108,7 +108,9 @@
                         <div class="flex justify-between text-slate-500 pt-2 border-t border-patisserie-200"><span>Delivery</span><span>${o.fee ? fmt(o.fee) : 'Free'}</span></div>
                         <div class="flex justify-between font-bold text-patisserie-900"><span>Total</span><span>${fmt(o.total)}</span></div></div>
                     <p><span class="text-slate-500">Payment:</span> ${esc(o.payment.label)} | <span class="font-semibold ${payTone}">${Orders.payLabel(o)}</span></p>
-                    ${needsPay ? `<button onclick="markPaid('${o.uuid}','${o.id}')" class="bg-green-600 hover:bg-green-700 text-white px-4 py-2.5 rounded-xl text-xs font-semibold"><i class="fa-solid fa-check mr-1"></i> Mark payment received</button>` : ''}
+                    ${awaiting ? `<div class="rounded-2xl bg-amber-50 border border-amber-200 p-4 space-y-3"><p class="text-sm text-amber-900"><b>Waiting for payment.</b> After the customer has paid you on WhatsApp and you have confirmed the money arrived (check your own mobile money / bank message, not just a screenshot), approve the order. They will then see it as Confirmed and can follow its progress.</p>
+                        <div class="flex flex-wrap gap-2"><button onclick="approveOrder('${o.uuid}','${o.id}')" class="bg-green-600 hover:bg-green-700 text-white px-4 py-2.5 rounded-xl text-xs font-semibold"><i class="fa-solid fa-check mr-1"></i> Confirm payment & approve order</button>
+                        <button onclick="cancelOrder('${o.uuid}','${o.id}')" class="text-red-700 border border-red-200 hover:bg-red-50 px-4 py-2.5 rounded-xl text-xs font-semibold">Cancel order</button></div></div>` : needsPay ? `<button onclick="markPaid('${o.uuid}','${o.id}')" class="bg-green-600 hover:bg-green-700 text-white px-4 py-2.5 rounded-xl text-xs font-semibold"><i class="fa-solid fa-check mr-1"></i> Mark payment received</button>` : ''}
                     <a href="https://wa.me/${waPhone(o.contact.phone)}?text=${encodeURIComponent(`Hello ${o.contact.name || ''}, this is Tima's BAKES about your order ${o.id}.`)}" target="_blank" rel="noopener" class="inline-flex items-center gap-2 bg-green-50 hover:bg-green-100 text-green-800 border border-green-200 px-4 py-2.5 rounded-xl text-xs font-semibold"><i class="fa-brands fa-whatsapp text-base"></i> WhatsApp customer</a>
                 </div>
                 <div>
@@ -116,7 +118,7 @@
                     <div class="space-y-2">${steps.map((s, i) => `<button onclick="setStage('${o.uuid}','${o.id}',${i})" class="w-full flex items-center gap-3 text-left px-4 py-3 rounded-xl border text-sm font-semibold transition ${i === st ? 'bg-patisserie-800 text-white border-patisserie-800 shadow' : i < st ? 'bg-patisserie-50 text-patisserie-800 border-patisserie-200' : 'bg-white text-slate-600 border-slate-200 hover:border-patisserie-300'}">
                         <span class="w-6 h-6 rounded-full grid place-items-center text-xs ${i === st ? 'bg-white/20' : 'bg-slate-100 text-slate-500'}"><i class="fa-solid ${i < st ? 'fa-check' : s.icon}"></i></span>${s.label}${i === st ? '<span class="ml-auto text-xs font-medium opacity-80">current</span>' : ''}</button>`).join('')}</div>
                     ${st < 4 ? `<button onclick="setStage('${o.uuid}','${o.id}',${st + 1})" class="mt-4 w-full bg-patisserie-700 hover:bg-patisserie-800 text-white py-3 rounded-xl text-sm font-semibold shadow-md transition">Advance to "${steps[st + 1].label}" <i class="fa-solid fa-arrow-right ml-1"></i></button>` : ''}
-                    ${!started ? `<p class="text-xs text-amber-700 mt-3"><i class="fa-solid fa-circle-info"></i> Payment has not been received yet, so the customer still sees "Awaiting payment".</p>` : ''}
+                    ${!started ? `<p class="text-xs text-amber-700 mt-3"><i class="fa-solid fa-circle-info"></i> Approve the payment first: until you do, the customer sees "Awaiting payment confirmation".</p>` : ''}
                 </div></div>` : ''}</article>`;
     }
 
@@ -127,6 +129,15 @@
     async function setStage(uuid, code, stage) {
         try { await Orders.setStatus(uuid, stage); UI.toast(`${code} updated`, 'success'); await load(); }
         catch (err) { console.error(err); UI.toast('Could not update the order. Are you signed in as admin?', 'error'); }
+    }
+    async function approveOrder(uuid, code) {
+        try { await Orders.approve(uuid); UI.toast(`${code} approved. The customer can now follow its progress.`, 'success'); await load(); }
+        catch (err) { console.error(err); UI.toast('Could not approve the order. Are you signed in as admin?', 'error'); }
+    }
+    async function cancelOrder(uuid, code) {
+        if (!confirm(`Cancel order ${code}? The customer will see it as cancelled.`)) return;
+        try { await Orders.cancel(uuid); UI.toast(`${code} cancelled.`, 'success'); await load(); }
+        catch (err) { console.error(err); UI.toast('Could not cancel the order.', 'error'); }
     }
     async function markPaid(uuid, code) {
         try { await Orders.setPayment(uuid, 'paid'); UI.toast(`${code}: payment recorded`, 'success'); await load(); }

@@ -111,21 +111,6 @@
     </div>
 </div>
 
-<!-- Pay now modal -->
-<div id="pay-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4">
-    <div class="absolute inset-0 bg-slate-900/60 backdrop-blur-sm" onclick="closePay()"></div>
-    <div class="relative bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 shadow-2xl space-y-4">
-        <h2 class="font-serif text-2xl font-bold text-slate-900">Pay for order <span id="pay-code"></span></h2>
-        <p class="text-sm text-slate-600">Total: <b id="pay-total"></b></p>
-        <div class="grid grid-cols-2 gap-3">
-            <label class="pay-card selected" id="pm-card"><input type="radio" name="pm" value="card" class="sr-only" checked><p class="font-semibold text-sm"><i class="fa-solid fa-credit-card text-patisserie-700 mr-1"></i>Card</p></label>
-            <label class="pay-card" id="pm-mobile"><input type="radio" name="pm" value="mobile" class="sr-only"><p class="font-semibold text-sm"><i class="fa-solid fa-mobile-screen text-patisserie-700 mr-1"></i>Mobile money</p></label>
-        </div>
-        <div id="pm-mobile-fields" class="hidden space-y-3"><select id="pm-net" class="field"></select><input id="pm-phone" type="tel" class="field" placeholder="07XX XXX XXX"></div>
-        <button id="pay-go" onclick="confirmPay()" class="w-full bg-patisserie-800 hover:bg-patisserie-900 text-white py-3.5 rounded-xl font-semibold disabled:opacity-60">Continue to payment</button>
-    </div>
-</div>
-
 <!-- Product modal -->
 <div id="item-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4">
     <div class="absolute inset-0 bg-slate-900/60 backdrop-blur-sm" onclick="closeItemModal()"></div>
@@ -155,19 +140,15 @@
         setInterval(refreshOrders, 30000);               // safety net
         if (user.role === 'admin') document.getElementById('admin-link').classList.remove('hidden');
 
-        const placed = params.get('placed') || (params.get('tx_ref') || '').split('_')[0];
-        if (placed) handlePlaced(placed, params.get('status'));
+        const placed = params.get('placed');
+        if (placed) handlePlaced(placed);
     }
-    async function handlePlaced(code, status) {
+    async function handlePlaced(code) {
         placedCode = code; openOrders.add(code);
         history.replaceState(null, '', 'dashboard.html#orders'); route();
         await refreshOrders();
         const o = ordersCache.find(x => x.id === code); if (!o) return;
-        if (status === 'cancelled') return UI.toast('Payment was cancelled. You can try again from your order below.', 'info');
-        if (o.payment.status === 'paid') UI.toast('Payment received! Your order is now being prepared.', 'success');
-        else if (o.payment.status === 'pending_payment') { UI.toast('We are confirming your payment. This page updates automatically.', 'info'); setTimeout(refreshOrders, 6000); setTimeout(refreshOrders, 15000); }
-        else if (o.payment.status === 'awaiting_transfer') UI.toast('Order placed. Please complete your bank transfer.', 'success');
-        else UI.toast('Order placed!', 'success');
+        if (!Orders.started(o) && o.payment.status !== 'cancelled') UI.toast('Order saved! Message the bakery on WhatsApp to arrange payment.', 'success');
     }
 
     /* ----- tab routing (hash based, so moving between sections is instant & smooth) ----- */
@@ -257,7 +238,7 @@
         maybePromptReview();
     }
     function updateActiveCount() {
-        const n = ordersCache.filter(o => !Orders.started(o) || Orders.stage(o) < 4).length, b = document.getElementById('active-count');
+        const n = ordersCache.filter(o => o.payment.status !== 'cancelled' && (!Orders.started(o) || Orders.stage(o) < 4)).length, b = document.getElementById('active-count');
         b.textContent = n; b.classList.toggle('hidden', n === 0);
     }
     /* ----- reviews: a popup invites customers to review delivered orders ----- */
@@ -298,44 +279,10 @@
     function maybePromptReview() {          // pops up once per delivered order, until reviewed or dismissed
         if (reviewFor) return;
         const o = ordersCache.find(x => reviewable(x) && !dismissedReviews().includes(x.id));
-        if (o && ['pay-modal', 'item-modal'].every(id => document.getElementById(id).classList.contains('hidden'))) openReview(o.id);
-    }
-
-    /* ----- pay for an order that is still waiting for payment ----- */
-    let payCode = null;
-    function openPay(code) {
-        const o = ordersCache.find(x => x.id === code); if (!o) return; payCode = code;
-        document.getElementById('pay-code').textContent = code; document.getElementById('pay-total').textContent = fmt(o.total);
-        document.getElementById('pm-net').innerHTML = CONFIG.networks.map(n => `<option>${esc(n)}</option>`).join('');
-        document.getElementById('pm-phone').value = user.phone || '';
-        const m = document.getElementById('pay-modal'); m.classList.remove('hidden'); m.classList.add('flex'); syncPm();
-    }
-    function closePay() { const m = document.getElementById('pay-modal'); m.classList.add('hidden'); m.classList.remove('flex'); }
-    function syncPm() {
-        const v = document.querySelector('input[name=pm]:checked').value;
-        ['card', 'mobile'].forEach(k => document.getElementById('pm-' + k).classList.toggle('selected', k === v));
-        document.getElementById('pm-mobile-fields').classList.toggle('hidden', v !== 'mobile');
-    }
-    document.querySelectorAll('input[name=pm]').forEach(r => r.addEventListener('change', syncPm));
-    async function confirmPay() {
-        const method = document.querySelector('input[name=pm]:checked').value, btn = document.getElementById('pay-go');
-        const phone = document.getElementById('pm-phone').value, network = document.getElementById('pm-net').value, code = payCode;
-        if (method === 'mobile' && phone.replace(/\D/g, '').length < 9) return UI.toast('Please enter your mobile money number.', 'error');
-        btn.disabled = true; btn.textContent = 'Please wait...';
-        try {
-            const r = await Payments.start({ code, method, network, phone });
-            if (method === 'card') { location.href = r.link; return; }
-            closePay(); UI.toast('Approve the payment on your phone (enter your PIN).', 'info');
-            Payments.waitForPaid(code).then(ok => { refreshOrders(); if (ok) UI.toast('Payment received. Thank you!', 'success'); });
-        } catch (err) { UI.toast(err.message, 'error'); }
-        btn.disabled = false; btn.textContent = 'Continue to payment';
+        if (o && ['item-modal'].every(id => document.getElementById(id).classList.contains('hidden'))) openReview(o.id);
     }
 
     function toggleOrder(id) { openOrders.has(id) ? openOrders.delete(id) : openOrders.add(id); renderOrders(); }
-    async function reportTransfer(id) {
-        try { await Orders.reportTransfer(id); UI.toast('Thanks! The bakery will verify your transfer.', 'success'); await refreshOrders(); }
-        catch (err) { console.error(err); UI.toast('Could not send your confirmation. Please try again.', 'error'); }
-    }
     function renderOrders() {
         if (document.activeElement && document.activeElement.matches && document.activeElement.matches('textarea[data-review]')) return;   // don't wipe a review being typed
         const list = ordersCache, box = document.getElementById('orders-list');
@@ -354,7 +301,7 @@
                     <div><p class="font-serif text-lg font-bold text-slate-900">Order ${o.id}</p><p class="text-xs text-slate-500">${new Date(o.createdAt).toLocaleString()} | ${o.items.reduce((n, i) => n + i.qty, 0)} item(s) | ${fmt(o.total)}</p></div>
                     <div class="flex items-center gap-3">${reviewable(o) ? '<span class="text-xs font-bold px-3 py-1 rounded-full bg-amber-100 text-amber-800"><i class="fa-solid fa-star"></i> Rate us</span>' : ''}<span class="text-xs font-bold px-3 py-1 rounded-full ${badge}">${Orders.statusLabel(o)}</span><i class="fa-solid fa-chevron-${open ? 'up' : 'down'} text-slate-400"></i></div></button>
                 ${open ? `<div class="px-5 sm:px-6 pb-6 grid md:grid-cols-2 gap-8 border-t border-slate-100 pt-6">
-                    <div>${UI.timeline(o)}</div>
+                    <div>${o.payment.status === 'cancelled' ? '<p class="text-sm text-slate-500">This order was cancelled.</p>' : UI.timeline(o)}</div>
                     <div class="space-y-4 text-sm">
                         <div class="rounded-2xl bg-patisserie-50 border border-patisserie-200 p-4 space-y-1.5">
                             ${o.items.map(i => `<div class="flex justify-between gap-3"><span>${i.qty} x ${esc(i.name)}</span><span class="font-medium">${fmt(i.price * i.qty)}</span></div>`).join('')}
@@ -363,17 +310,15 @@
                         <p><span class="text-slate-500">${o.fulfilment === 'delivery' ? 'Delivery to' : 'Pickup at'}:</span> ${esc(o.fulfilment === 'delivery' ? o.address : CONFIG.address)}</p>
                         <p><span class="text-slate-500">When:</span> ${esc(o.date)}, ${esc(o.time)}</p>
                         <p><span class="text-slate-500">Payment:</span> ${esc(o.payment.label)} | <span class="font-semibold">${Orders.payLabel(o)}</span></p>
-                        ${o.payment.status === 'pending_payment' ? `<div class="rounded-2xl bg-amber-50 border border-amber-200 p-4"><p class="font-semibold text-amber-800 mb-1">Payment not completed yet</p><p class="text-amber-900 text-xs mb-3">Your order is saved. Finish paying so we can start preparing it.</p><button onclick="openPay('${o.id}')" class="bg-patisserie-800 hover:bg-patisserie-900 text-white px-4 py-2 rounded-lg text-xs font-semibold">Pay ${fmt(o.total)} now</button></div>` : ''}
-                        ${o.payment.status === 'awaiting_transfer' ? `<div class="rounded-2xl bg-amber-50 border border-amber-200 p-4"><p class="font-semibold text-amber-800 mb-1">Complete your bank transfer</p>
-                            <p class="text-amber-900">${esc(CONFIG.bank.name)}<br>Account name: ${esc(CONFIG.bank.account)}<br>Account no: ${esc(CONFIG.bank.number)}<br>Reference: <b>${o.id}</b><br>Amount: <b>${fmt(o.total)}</b></p>
-                            <button onclick="reportTransfer('${o.id}')" class="mt-3 bg-amber-600 hover:bg-amber-700 text-white px-4 py-2 rounded-lg text-xs font-semibold">I've made the transfer</button></div>` : ''}
+                        ${!Orders.started(o) && o.payment.status !== 'cancelled' ? `<div class="rounded-2xl bg-amber-50 border border-amber-200 p-4"><p class="font-semibold text-amber-800 mb-1">Waiting for payment confirmation</p><p class="text-amber-900 text-xs mb-3">Send your order to the bakery on WhatsApp. She will reply with how to pay, and approve your order here once your payment is confirmed. This page updates by itself.</p><a href="${waOrder(o)}" target="_blank" rel="noopener" class="inline-flex items-center gap-2 bg-green-600 hover:bg-green-700 text-white px-4 py-2.5 rounded-xl text-xs font-semibold"><i class="fa-brands fa-whatsapp text-base"></i> Message the bakery to pay</a></div>` : ''}
+                        ${o.payment.status === 'cancelled' ? `<div class="rounded-2xl bg-red-50 border border-red-200 p-4 text-sm text-red-700">This order was cancelled. Please message the bakery if you think this is a mistake.</div>` : ''}
                         ${o.items.some(i => i.description) ? `<p class="text-xs text-slate-500">Custom items: the bakery will confirm the final quote with you.</p>` : ''}
                         ${done ? reviewBlock(o) : ''}
                         <a href="${wa}" target="_blank" rel="noopener" class="inline-flex items-center gap-2 bg-green-600 hover:bg-green-700 text-white px-4 py-2.5 rounded-xl text-xs font-semibold"><i class="fa-brands fa-whatsapp text-base"></i> Message the bakery</a>
                     </div></div>` : ''}</article>`;
         }).join('');
     }
-        document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeCart(); closeItemModal(); closePay(); closeReview(true); } });
+        document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeCart(); closeItemModal(); closeReview(true); } });
     UI.footer(document.getElementById('site-footer'));
     Auth.requireLogin().then(u => { if (!u) return; user = u; document.body.classList.remove('auth-pending'); init(); });
 </script>

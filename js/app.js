@@ -97,6 +97,14 @@ const Store = {
 };
 const waPhone = p => { const d = String(p || '').replace(/\D/g, ''); return d.startsWith('0') ? '255' + d.slice(1) : d; };   // Tanzania numbers
 const waLink = msg => `https://wa.me/${CONFIG.whatsapp}?text=${encodeURIComponent(msg)}`;
+/* The message a customer sends the bakery to arrange payment (opens her WhatsApp chat with this text ready to send) */
+const waOrder = o => waLink([
+  "Hello Tima's BAKES! I'd like to pay for my order.", '',
+  `Order: ${o.id}`, 'Items:',
+  ...o.items.map(i => `- ${i.qty} x ${i.name}${i.type === 'custom' && i.note ? ' (' + i.note + ')' : ''}`),
+  o.fulfilment === 'delivery' ? `Delivery to: ${o.address}` : 'Pickup at the bakery',
+  `Date: ${o.date}, ${o.time}`, `Total: ${fmt(o.total)}`, '',
+  'Please send me your payment details. Thank you!'].join('\n'));
 const safeNext = n => (n && /^[a-z]+\.html(\?[\w=&%.-]*)?(#[\w-]*)?$/i.test(n) ? n : 'dashboard.html');
 const minDate = days => { const d = new Date(); d.setDate(d.getDate() + days); return d.toISOString().split('T')[0]; };
 
@@ -251,12 +259,14 @@ const Orders = {
       ? { type: 'custom', sizeId: i.sizeId ?? (CUSTOM_SIZES.find(x => x.label === i.note) || {}).id, occasion: i.occasion || 'Custom', description: i.description }
       : { type: 'product', id: i.id, qty: i.qty });
     const { data, error } = await sb.rpc('place_order', { p_items: items, p_fulfilment: o.fulfilment, p_address: o.address || null,
-      p_date: o.date, p_time: o.time, p_notes: o.notes || null, p_contact: o.contact, p_method: o.method, p_network: o.network || null });
+      p_date: o.date, p_time: o.time, p_notes: o.notes || null, p_contact: o.contact });
     if (error) throw new Error(error.message || 'Could not place your order.');
     return this.norm(data);
   },
   async byCode(code) { const { data, error } = await sb.from('orders').select('*').eq('code', code).maybeSingle(); if (error) throw error; return data ? this.norm(data) : null; },
-  async reportTransfer(code) { const { error } = await sb.rpc('report_transfer', { order_code: code }); if (error) throw error; },
+  /* The bakery confirms (outside the site, on WhatsApp) that the money arrived: marks it paid and starts tracking at "Confirmed" */
+  async approve(uuid) { const { error } = await sb.from('orders').update({ payment_status: 'paid', status: 1, paid_at: new Date().toISOString() }).eq('id', uuid); if (error) throw error; },
+  async cancel(uuid) { const { error } = await sb.from('orders').update({ payment_status: 'cancelled' }).eq('id', uuid); if (error) throw error; },
   async setStatus(uuid, status) { const { error } = await sb.from('orders').update({ status }).eq('id', uuid); if (error) throw error; },
   async setPayment(uuid, payment_status) { const { error } = await sb.from('orders').update({ payment_status }).eq('id', uuid); if (error) throw error; },
   /* live updates: pass a userId for a customer's own orders, or nothing for admin (all orders) */
@@ -279,32 +289,11 @@ const Orders = {
     ];
   },
   stage(o) { return Math.max(0, Math.min(4, o.status || 0)); },
-  started(o) { return !['awaiting_transfer', 'pending_payment'].includes(o.payment.status); },
-  statusLabel(o) { return this.started(o) ? this.steps(o)[this.stage(o)].label : 'Awaiting payment'; },
+  started(o) { return !['awaiting_payment', 'awaiting_transfer', 'pending_payment', 'cancelled'].includes(o.payment.status); },
+  statusLabel(o) { return o.payment.status === 'cancelled' ? 'Cancelled' : this.started(o) ? this.steps(o)[this.stage(o)].label : 'Awaiting payment confirmation'; },
   payLabel(o) {
-    return { paid: 'Paid', pending_payment: 'Payment pending', awaiting_transfer: 'Awaiting bank transfer', transfer_reported: 'Transfer reported (bakery verifying)',
+    return { paid: 'Paid', awaiting_payment: 'Awaiting payment confirmation', cancelled: 'Cancelled', pending_payment: 'Payment pending', awaiting_transfer: 'Awaiting bank transfer', transfer_reported: 'Transfer reported (bakery verifying)',
       pay_on_delivery: 'Pay on delivery', pay_on_pickup: 'Pay on pickup' }[o.payment.status] || o.payment.status;
-  }
-};
-
-/* ---------- Payments (Flutterwave, through Supabase Edge Functions) ---------- */
-const Payments = {
-  async start({ code, method, network, phone }) {
-    const { data, error } = await sb.functions.invoke('create-payment', { body: { code, method, network, phone } });
-    if (error) {
-      let msg = 'We could not start the payment. Please try again.';
-      try { const j = await error.context.json(); if (j && j.error) msg = j.error; } catch {}
-      throw new Error(msg);
-    }
-    return data;
-  },
-  async waitForPaid(code, ms = 120000) {        // poll until the webhook marks the order paid
-    const end = Date.now() + ms;
-    while (Date.now() < end) {
-      await new Promise(r => setTimeout(r, 4000));
-      try { const o = await Orders.byCode(code); if (o && o.payment.status === 'paid') return true; } catch {}
-    }
-    return false;
   }
 };
 
@@ -346,7 +335,7 @@ const UI = {
     const st = Orders.stage(o), steps = Orders.steps(o), last = steps.length - 1, started = Orders.started(o);
     return `<ol class="tl">${steps.map((s, i) => {
       const done = started ? (i < st || st === last) : i < 0, cur = started ? (i === st && st !== last) : i === 0;
-      const sub = done ? 'Done' : cur ? (started ? 'In progress' : 'Waiting for payment') : s.sub;
+      const sub = done ? 'Done' : cur ? (started ? 'In progress' : 'Waiting for payment confirmation') : s.sub;
       return `<li class="tl-step ${done ? 'done' : cur ? 'current' : ''}"><span class="tl-dot"><i class="fa-solid ${done ? 'fa-check' : s.icon}"></i></span><div><p class="tl-title">${s.label}</p><p class="tl-sub">${sub}</p></div></li>`;
     }).join('')}</ol>`;
   },

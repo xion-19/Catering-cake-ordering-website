@@ -53,29 +53,17 @@
                 </div>
             </section>
 
-            <!-- 3. Payment -->
+            <!-- 3. Payment (arranged on WhatsApp) -->
             <section class="bg-white rounded-3xl border border-patisserie-200 p-6 sm:p-8 shadow-sm">
-                <h2 class="font-serif text-xl font-bold mb-5"><span class="inline-grid place-items-center w-7 h-7 rounded-full bg-patisserie-800 text-white text-sm mr-2">3</span>Payment method</h2>
-                <div class="grid sm:grid-cols-2 gap-3" id="pay-cards">
-                    <label class="pay-card selected" data-m="card"><input type="radio" name="pay" value="card" class="sr-only" checked><p class="font-semibold"><i class="fa-solid fa-credit-card text-patisserie-700 mr-2"></i>Card</p><p class="text-xs text-slate-500">Visa, Mastercard</p></label>
-                    <label class="pay-card" data-m="mobile"><input type="radio" name="pay" value="mobile" class="sr-only"><p class="font-semibold"><i class="fa-solid fa-mobile-screen text-patisserie-700 mr-2"></i>Mobile money</p><p class="text-xs text-slate-500">M-Pesa, Mixx by Yas, Airtel, HaloPesa</p></label>
-                    <label class="pay-card" data-m="bank"><input type="radio" name="pay" value="bank" class="sr-only"><p class="font-semibold"><i class="fa-solid fa-building-columns text-patisserie-700 mr-2"></i>Bank transfer</p><p class="text-xs text-slate-500">Pay from your bank app</p></label>
-                    <label class="pay-card" data-m="cod"><input type="radio" name="pay" value="cod" class="sr-only"><p class="font-semibold"><i class="fa-solid fa-hand-holding-dollar text-patisserie-700 mr-2"></i><span id="cod-title">Pay on delivery</span></p><p class="text-xs text-slate-500">Cash or mobile money on arrival</p></label>
-                </div>
-
-                <div class="mt-6" id="pay-panels">
-                    <div data-panel="card" class="rounded-2xl bg-patisserie-50 border border-patisserie-200 p-5 text-sm"><p><i class="fa-solid fa-shield-halved text-green-600 mr-1"></i> You will be taken to Flutterwave's secure payment page to enter your card details. We never see or store your card number.</p></div>
-                    <div data-panel="mobile" class="space-y-4 hidden">
-                        <div><label class="block text-sm font-semibold mb-1.5" for="mm-net">Network</label><select id="mm-net" class="field"></select></div>
-                        <div><label class="block text-sm font-semibold mb-1.5" for="mm-phone">Mobile money number</label><input id="mm-phone" type="tel" class="field" placeholder="07XX XXX XXX"></div>
-                        <p class="text-xs text-slate-500"><i class="fa-solid fa-circle-info"></i> You will get a prompt on this phone to approve the payment with your mobile money PIN.</p>
-                    </div>
-                    <div data-panel="bank" class="hidden rounded-2xl bg-patisserie-50 border border-patisserie-200 p-5 text-sm space-y-1">
-                        <p class="font-semibold text-patisserie-900">Transfer details</p>
-                        <p id="bank-details"></p>
-                        <p class="text-xs text-slate-500 pt-2">Your order reference will be shown after you place the order. Tracking starts once you confirm the transfer.</p>
-                    </div>
-                    <div data-panel="cod" class="hidden rounded-2xl bg-patisserie-50 border border-patisserie-200 p-5 text-sm"><p id="cod-text"></p></div>
+                <h2 class="font-serif text-xl font-bold mb-4"><span class="inline-grid place-items-center w-7 h-7 rounded-full bg-patisserie-800 text-white text-sm mr-2">3</span>Payment on WhatsApp</h2>
+                <div class="rounded-2xl bg-green-50 border border-green-200 p-5 text-sm text-green-900 space-y-2">
+                    <p class="font-semibold"><i class="fa-brands fa-whatsapp text-lg mr-1"></i> How payment works</p>
+                    <ol class="list-decimal pl-5 space-y-1">
+                        <li>Place your order. We save it with its price and reference number.</li>
+                        <li>WhatsApp opens with your order summary ready to send to the bakery.</li>
+                        <li>She replies with how to pay.</li>
+                        <li>Once she confirms your payment she approves your order, and you can follow its progress in your account.</li>
+                    </ol>
                 </div>
             </section>
         </div>
@@ -91,7 +79,7 @@
                     <div class="flex justify-between text-lg font-bold text-patisserie-900 pt-2 border-t border-slate-100"><span>Total</span><span id="sum-total"></span></div>
                 </div>
                 <button id="pay-btn" type="submit" class="mt-6 w-full bg-patisserie-800 hover:bg-patisserie-900 text-white py-4 rounded-xl font-semibold shadow-lg transition flex items-center justify-center gap-2 disabled:opacity-60"><i class="fa-solid fa-lock"></i> <span id="pay-label"></span></button>
-                <p class="text-xs text-slate-500 text-center mt-3">After payment you'll be taken straight to your order tracking.</p>
+                <p class="text-xs text-slate-500 text-center mt-3">After you place your order you will continue on WhatsApp to arrange payment.</p>
             </div>
         </aside>
     </form>
@@ -103,12 +91,13 @@
         <div class="w-14 h-14 mx-auto rounded-full border-4 border-patisserie-100 border-t-patisserie-700 animate-spin mb-5" id="spinner"></div>
         <i id="done-icon" class="hidden fa-solid fa-circle-check text-green-600 text-5xl mb-4"></i>
         <p class="font-serif text-xl font-bold text-slate-900" id="proc-title">Processing...</p><p class="text-sm text-slate-500 mt-1" id="proc-sub"></p>
+        <div id="proc-actions" class="hidden mt-5 space-y-3"></div>
     </div>
 </div>
 
 <script>
     let user = null;
-    let placing = false, fulfil = 'delivery', method = 'card';
+    let placing = false, fulfil = 'delivery';
 
     async function init() {
         UI.journey(document.getElementById('journey'), 1);
@@ -117,16 +106,13 @@
         document.getElementById('k-name').value = user.name;
         document.getElementById('k-phone').value = user.phone;
         document.getElementById('k-email').value = user.email;
-        document.getElementById('mm-phone').value = user.phone;
-        document.getElementById('mm-net').innerHTML = CONFIG.networks.map(n => `<option>${esc(n)}</option>`).join('');
         document.getElementById('k-time').innerHTML = '<option value="">Select a time window...</option>' + TIME_SLOTS.map(t => `<option>${t}</option>`).join('');
         const lead = Cart.hasCustom() ? CONFIG.customLeadDays : CONFIG.normalLeadDays;
         document.getElementById('k-date').min = minDate(lead);
         document.getElementById('date-hint').textContent = Cart.hasCustom() ? `Custom creations need at least ${lead} days notice.` : 'Baked fresh: earliest date is tomorrow.';
         document.getElementById('fee-hint').textContent = `${fmt(CONFIG.deliveryFee)} (free over ${fmt(CONFIG.freeDeliveryOver)})`;
         document.getElementById('pickup-hint').textContent = CONFIG.address;
-        document.getElementById('bank-details').innerHTML = `${esc(CONFIG.bank.name)}<br>Account name: ${esc(CONFIG.bank.account)}<br>Account number: ${esc(CONFIG.bank.number)}`;
-        renderSummary(); syncFulfil(); syncMethod();
+        renderSummary(); syncFulfil();
     }
 
     function totals() { const sub = Cart.subtotal(), fee = Cart.fee(sub, fulfil); return { sub, fee, total: sub + fee }; }
@@ -138,26 +124,15 @@
         document.getElementById('sum-sub').textContent = fmt(t.sub);
         document.getElementById('sum-fee').textContent = fulfil === 'pickup' ? 'Pickup (free)' : (t.fee ? fmt(t.fee) : 'Free');
         document.getElementById('sum-total').textContent = fmt(t.total);
-        document.getElementById('pay-label').textContent = method === 'cod' ? 'Place order' : method === 'bank' ? 'Place order & get bank details' : `Pay ${fmt(t.total)}`;
+        document.getElementById('pay-label').textContent = 'Place order & continue on WhatsApp';
     }
     function syncFulfil() {
         fulfil = document.querySelector('input[name=fulfil]:checked').value;
         document.querySelectorAll('#fulfil-cards .pay-card').forEach(c => c.classList.toggle('selected', c.dataset.f === fulfil));
         document.getElementById('addr-box').classList.toggle('hidden', fulfil !== 'delivery');
-        document.getElementById('cod-title').textContent = fulfil === 'delivery' ? 'Pay on delivery' : 'Pay on pickup';
-        document.getElementById('cod-text').textContent = fulfil === 'delivery'
-            ? 'Pay the rider in cash or mobile money when your order arrives. Please keep the exact amount ready.'
-            : 'Pay at the bakery counter when you collect your order.';
-        renderSummary();
-    }
-    function syncMethod() {
-        method = document.querySelector('input[name=pay]:checked').value;
-        document.querySelectorAll('#pay-cards .pay-card').forEach(c => c.classList.toggle('selected', c.dataset.m === method));
-        document.querySelectorAll('[data-panel]').forEach(p => p.classList.toggle('hidden', p.dataset.panel !== method));
         renderSummary();
     }
     document.querySelectorAll('input[name=fulfil]').forEach(r => r.addEventListener('change', syncFulfil));
-    document.querySelectorAll('input[name=pay]').forEach(r => r.addEventListener('change', syncMethod));
     document.addEventListener('cart:changed', () => { if (!placing) { if (!Cart.items().length) Nav.replace('dashboard.html#menu'); else renderSummary(); } });
 
     const v = id => document.getElementById(id).value.trim();
@@ -171,7 +146,6 @@
         if (!v('k-date')) return fail('Please choose the date you need your order.', 'k-date');
         if (v('k-date') < document.getElementById('k-date').min) return fail('That date is too soon. Please pick a later date.', 'k-date');
         if (!v('k-time')) return fail('Please choose a time window.', 'k-time');
-        if (method === 'mobile' && v('mm-phone').replace(/\D/g, '').length < 9) return fail('Please enter your mobile money number.', 'mm-phone');
         return true;
     }
 
@@ -186,10 +160,12 @@
         document.getElementById('proc-title').textContent = title; document.getElementById('proc-sub').textContent = sub || '';
     }
     function stopProcessing() { const o = document.getElementById('processing'); o.classList.add('hidden'); o.classList.remove('flex'); }
-    function finish(order, title, sub) {
+    function showWhatsAppStep(order) {              // a visible button is used because browsers block pop-ups opened after a wait
         document.getElementById('spinner').classList.add('hidden'); document.getElementById('done-icon').classList.remove('hidden');
-        setProcessing(title, sub);
-        setTimeout(() => Nav.go('dashboard.html?placed=' + order.id + '#orders'), 1300);
+        setProcessing('Order saved! Ref ' + order.id, 'Last step: send your order to the bakery on WhatsApp. She will reply with how to pay and approve your order once the payment is confirmed.');
+        const box = document.getElementById('proc-actions'); box.classList.remove('hidden');
+        box.innerHTML = `<a href="${waOrder(order)}" target="_blank" rel="noopener" onclick="setTimeout(() => Nav.go('dashboard.html?placed=${order.id}#orders'), 900)" class="flex items-center justify-center gap-2 bg-green-600 hover:bg-green-700 text-white py-3.5 rounded-xl font-semibold"><i class="fa-brands fa-whatsapp text-xl"></i> Continue on WhatsApp</a>
+            <a href="dashboard.html?placed=${order.id}#orders" class="block text-sm font-semibold text-patisserie-800 hover:underline">Skip for now and track my order</a>`;
     }
 
     document.getElementById('checkout-form').addEventListener('submit', async e => {
@@ -199,30 +175,13 @@
         let order;
         try {
             order = await Orders.create({ items: Cart.items(), fulfilment: fulfil, address: fulfil === 'delivery' ? v('k-address') : '',
-                date: v('k-date'), time: v('k-time'), notes: v('k-notes'), method, network: method === 'mobile' ? v('mm-net') : null,
-                contact: { name: v('k-name'), phone: v('k-phone'), email: v('k-email') } });
+                date: v('k-date'), time: v('k-time'), notes: v('k-notes'), contact: { name: v('k-name'), phone: v('k-phone'), email: v('k-email') } });
         } catch (err) {
             console.error(err); stopProcessing(); placing = false; document.getElementById('pay-btn').disabled = false;
             return UI.toast(err.message || 'We could not place your order. Please try again.', 'error');
         }
         Cart.clear();                                           // the order now exists on the server
-        if (method === 'bank' || method === 'cod') return finish(order, 'Order placed!', `Reference ${order.id}. Taking you to your tracking page...`);
-        try {
-            if (method === 'card') {
-                setProcessing('Opening the secure payment page...', 'Please do not close this page');
-                const r = await Payments.start({ code: order.id, method: 'card' });
-                location.href = r.link; return;
-            }
-            setProcessing('Sending a request to your phone...', v('mm-phone'));
-            await Payments.start({ code: order.id, method: 'mobile', network: v('mm-net'), phone: v('mm-phone') });
-            setProcessing('Approve the payment on your phone', 'Enter your mobile money PIN when asked. Waiting for confirmation...');
-            const ok = await Payments.waitForPaid(order.id);
-            finish(order, ok ? 'Payment received!' : 'Order placed', ok ? 'Taking you to your tracking page...' : 'We will update your order as soon as the payment is confirmed.');
-        } catch (err) {
-            console.error(err);
-            setProcessing('Your order is saved', (err.message || 'Payment could not start.') + ' You can finish paying from My orders.');
-            setTimeout(() => Nav.go('dashboard.html?placed=' + order.id + '#orders'), 3200);
-        }
+        showWhatsAppStep(order);
     });
 
     Auth.requireLogin().then(u => { if (!u) return; user = u; document.body.classList.remove('auth-pending'); init(); });
