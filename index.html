@@ -141,10 +141,12 @@
         ].map(([ic, t, d], i) => `<div class="reveal bg-white rounded-3xl p-7 shadow-sm border border-patisserie-200 text-center" style="transition-delay:${i * 90}ms">
             <span class="w-14 h-14 mx-auto rounded-2xl bg-patisserie-100 text-patisserie-800 grid place-items-center text-xl mb-4"><i class="fa-solid ${ic}"></i></span>
             <p class="text-xs font-bold text-patisserie-600 mb-1">STEP ${i + 1}</p><h3 class="font-serif text-lg font-bold text-slate-900">${t}</h3><p class="text-sm text-slate-600 mt-2">${d}</p></div>`).join('');
-        document.getElementById('gallery-grid').innerHTML = [
-            '1535141192574-5d4897c13136', '1555507036-ab1f4038808a', '1569864358642-9d1684040f43',
-            '1606313564200-e75d5e30476c', '1509440159596-0249088772ff', '1588195538326-c5b1e9f80a1b'
-        ].map((id, i) => `<div class="reveal overflow-hidden rounded-3xl ${i === 0 ? 'row-span-2' : ''} group"><img loading="lazy" src="https://images.unsplash.com/photo-${id}?auto=format&fit=crop&q=80&w=700" alt="Tima's BAKES creation ${i + 1}" class="w-full h-full min-h-[10rem] object-cover group-hover:scale-110 transition-transform duration-700"></div>`).join('');
+        function renderGallery(urls) {
+            document.getElementById('gallery-grid').innerHTML = urls.map((u, i) => `<div class="reveal overflow-hidden rounded-3xl ${i === 0 ? 'row-span-2' : ''} group"><img loading="lazy" src="${esc(u)}" alt="Tima's BAKES creation ${i + 1}" onerror="this.closest('div').style.display='none'" class="w-full h-full min-h-[10rem] object-cover group-hover:scale-110 transition-transform duration-700"></div>`).join('');
+            UI.reveal();
+        }
+        // Photos uploaded in the admin page; until there are some, the bakery's own sample photos are shown
+        Gallery.list().then(rows => renderGallery(rows.length ? rows.slice(0, 9).map(r => r.url) : GALLERY_FALLBACK));
         // Real, approved customer reviews only. The section stays hidden until there is at least one.
         Reviews.approved(6).then(list => {
             if (!list.length) return;

@@ -45,6 +45,7 @@
     <div id="list" class="mt-6 space-y-4"></div>
     </div>
     <div id="view-menu" class="hidden"></div>
+    <div id="view-gallery" class="hidden"></div>
     <div id="view-reviews" class="hidden"></div>
 </main>
 
@@ -169,16 +170,16 @@
     let view = 'orders', reviewsCache = [];
     function renderTabs() {
         const pending = reviewsCache.filter(r => !r.approved).length;
-        document.getElementById('admin-tabs').innerHTML = [['orders', 'Orders', 'fa-receipt'], ['menu', 'Menu & prices', 'fa-cake-candles'], ['reviews', 'Reviews', 'fa-star']].map(([k, l, ic]) =>
+        document.getElementById('admin-tabs').innerHTML = [['orders', 'Orders', 'fa-receipt'], ['menu', 'Menu & prices', 'fa-cake-candles'], ['gallery', 'Gallery', 'fa-images'], ['reviews', 'Reviews', 'fa-star']].map(([k, l, ic]) =>
             `<button onclick="showView('${k}')" class="px-5 py-2.5 rounded-full text-sm font-semibold whitespace-nowrap transition ${k === view ? 'bg-patisserie-800 text-white shadow' : 'bg-white text-slate-700 border border-patisserie-200 hover:bg-patisserie-100'}"><i class="fa-solid ${ic} mr-1.5"></i>${l}${k === 'reviews' && pending ? ` <span class="ml-1 bg-amber-500 text-white text-[10px] px-1.5 py-0.5 rounded-full">${pending}</span>` : ''}</button>`).join('');
-        ['orders', 'menu', 'reviews'].forEach(k => document.getElementById('view-' + k).classList.toggle('hidden', k !== view));
+        ['orders', 'menu', 'gallery', 'reviews'].forEach(k => document.getElementById('view-' + k).classList.toggle('hidden', k !== view));
     }
-    async function showView(k) { view = k; renderTabs(); if (k === 'menu') await loadMenu(); if (k === 'reviews') await loadReviews(); }
+    async function showView(k) { view = k; renderTabs(); if (k === 'menu') await loadMenu(); if (k === 'gallery') await loadGalleryAdmin(); if (k === 'reviews') await loadReviews(); }
 
     /* ---------- menu & prices ---------- */
     let menu = { products: [], sizes: [], settings: {} };
     const num = v => Math.max(0, parseInt(String(v).replace(/\D/g, ''), 10) || 0);
-    const DEFAULT_IMG = 'https://images.unsplash.com/photo-1578985545062-69928b1d9587?auto=format&fit=crop&q=80&w=600';
+    const DEFAULT_IMG = '';   // no photo yet: customers see the neat placeholder tile
     async function loadMenu() {
         try {
             const [p, c, st] = await Promise.all([sb.from('products').select('*').order('sort').order('id'), sb.from('custom_sizes').select('*').order('sort').order('id'), sb.from('settings').select('*')]);
@@ -201,13 +202,17 @@
             </div>
             <div class="grid sm:grid-cols-4 gap-3">
                 <div>${lbl('Serves / size')}<input id="pr-${k}-serv" class="field !py-2 text-sm" value="${esc(p.servings)}"></div>
-                <div class="sm:col-span-2">${lbl('Image link')}<input id="pr-${k}-img" class="field !py-2 text-sm" value="${esc(p.image)}" placeholder="https://..."></div>
+                <div class="sm:col-span-2">${lbl('Photo')}<div class="flex items-center gap-3">
+                    <img id="pr-${k}-prev" src="${esc(p.image) || PLACEHOLDER_IMG}" onerror="this.onerror=null;this.src=PLACEHOLDER_IMG" alt="" class="w-24 h-16 rounded-lg object-cover border border-slate-200 bg-slate-100">
+                    <div class="space-y-1.5"><label class="inline-flex items-center gap-2 cursor-pointer bg-patisserie-100 hover:bg-patisserie-200 text-patisserie-900 px-3 py-1.5 rounded-lg text-xs font-semibold"><i class="fa-solid fa-camera"></i> <span id="pr-${k}-btn">Upload photo</span><input type="file" accept="image/*" class="hidden" onchange="uploadProductPhoto('${k}', this)"></label>
+                    <select id="pr-${k}-focus" class="field !py-1 !px-2 text-xs"><option value="0.5">Crop: middle</option><option value="0">Crop: top</option><option value="1">Crop: bottom</option></select></div></div>
+                    <input type="hidden" id="pr-${k}-img" value="${esc(p.image)}"></div>
                 <div>${lbl('Order on menu')}<input id="pr-${k}-sort" inputmode="numeric" class="field !py-2 text-sm" value="${p.sort}"></div>
             </div>
             <div>${lbl('Description')}<textarea id="pr-${k}-desc" rows="2" class="field !py-2 text-sm">${esc(p.description)}</textarea></div>
             <div class="flex items-center justify-between gap-3">
                 <label class="flex items-center gap-2 text-sm"><input type="checkbox" id="pr-${k}-active" ${p.active ? 'checked' : ''}> Visible on the menu</label>
-                <button onclick="saveProduct('${k}')" class="bg-patisserie-800 hover:bg-patisserie-900 text-white px-5 py-2 rounded-xl text-sm font-semibold">${isNew ? 'Add product' : 'Save'}</button></div></div>`;
+                <div class="flex gap-2">${isNew ? '' : `<button onclick="deleteProduct('${k}')" class="text-red-700 border border-red-200 hover:bg-red-50 px-4 py-2 rounded-xl text-sm font-semibold">Delete</button>`}<button onclick="saveProduct('${k}')" class="bg-patisserie-800 hover:bg-patisserie-900 text-white px-5 py-2 rounded-xl text-sm font-semibold">${isNew ? 'Add product' : 'Save'}</button></div></div></div>`;
     }
     function sizeForm(c, isNew) {
         const k = isNew ? 'new' : c.id;
@@ -289,6 +294,63 @@
             else if (act === 'delete') { if (!confirm('Delete this review permanently?')) return; await Reviews.remove(id); }
             UI.toast('Done.', 'success'); await loadReviews();
         } catch (err) { console.error(err); UI.toast('Could not update the review.', 'error'); }
+    }
+
+    /* ---------- photo uploads (menu items) ---------- */
+    async function uploadProductPhoto(k, input) {
+        const f = input.files[0]; if (!f) return;
+        const btn = document.getElementById(`pr-${k}-btn`), prev = document.getElementById(`pr-${k}-prev`), hid = document.getElementById(`pr-${k}-img`);
+        const focus = parseFloat(document.getElementById(`pr-${k}-focus`).value);
+        btn.textContent = 'Uploading...';
+        try {
+            const blob = await Photos.prepare(f, { ratio: 3 / 2, focus, max: 1200 });      // same shape as the menu tiles
+            const url = await Photos.upload(blob, 'menu');
+            hid.value = url; prev.src = url;
+            if (k === 'new') UI.toast('Photo ready. Fill in the details, then press "Add product".', 'success');
+            else {
+                const { error } = await sb.from('products').update({ image: url }).eq('id', +k);
+                if (error) throw new Error('The photo uploaded but could not be saved to the item. Press Save.');
+                UI.toast('Photo updated. It is live on the menu now.', 'success');
+            }
+        } catch (err) { console.error(err); UI.toast(err.message, 'error'); }
+        btn.textContent = 'Upload photo'; input.value = '';
+    }
+    async function deleteProduct(k) {
+        const p = menu.products.find(x => x.id === +k); if (!p) return;
+        if (!confirm(`Delete "${p.name}" from the menu? Past orders keep their own copy. To hide it temporarily, untick "Visible on the menu" instead.`)) return;
+        const { error } = await sb.from('products').delete().eq('id', +k);
+        if (error) { console.error(error); return UI.toast('Could not delete the item.', 'error'); }
+        UI.toast(`${p.name} deleted.`, 'success'); await loadMenu();
+    }
+
+    /* ---------- gallery ---------- */
+    let galleryRows = [];
+    async function loadGalleryAdmin() { galleryRows = await Gallery.list(); renderGalleryAdmin(); }
+    function renderGalleryAdmin() {
+        document.getElementById('view-gallery').innerHTML = `
+            <h1 class="font-serif text-3xl font-bold text-slate-900">Gallery</h1>
+            <p class="text-slate-600 text-sm mt-1">These photos fill the "Baked with passion" gallery on the homepage (up to 9 are shown). Until you add some, the homepage shows the bakery's sample photos.</p>
+            <label class="inline-flex items-center gap-2 mt-5 cursor-pointer bg-patisserie-800 hover:bg-patisserie-900 text-white px-5 py-2.5 rounded-xl text-sm font-semibold"><i class="fa-solid fa-plus"></i> <span id="gal-btn">Add photos</span><input type="file" accept="image/*" multiple class="hidden" onchange="addGalleryPhotos(this)"></label>
+            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 mt-6">${galleryRows.map(g => `<div class="relative rounded-2xl overflow-hidden border border-patisserie-200 bg-slate-100">
+                <img src="${esc(g.url)}" onerror="this.onerror=null;this.src=PLACEHOLDER_IMG" alt="" class="w-full h-40 object-cover">
+                <button onclick="removeGalleryPhoto('${g.id}')" class="absolute top-2 right-2 bg-white/90 hover:bg-red-600 hover:text-white text-red-700 w-8 h-8 rounded-full shadow" aria-label="Remove photo"><i class="fa-solid fa-trash text-xs"></i></button></div>`).join('') || '<p class="text-sm text-slate-500 col-span-full">No photos added yet.</p>'}</div>`;
+    }
+    async function addGalleryPhotos(input) {
+        const files = [...input.files]; if (!files.length) return;
+        const btn = document.getElementById('gal-btn'); let ok = 0;
+        for (let i = 0; i < files.length; i++) {
+            btn.textContent = `Uploading ${i + 1} of ${files.length}...`;
+            try { const blob = await Photos.prepare(files[i], { max: 1400 }); const url = await Photos.upload(blob, 'gallery'); await Gallery.add(url); ok++; }
+            catch (err) { console.error(err); UI.toast(err.message || 'Could not add that photo.', 'error'); break; }
+        }
+        input.value = '';
+        if (ok) UI.toast(`${ok} photo${ok > 1 ? 's' : ''} added to the gallery.`, 'success');
+        await loadGalleryAdmin();
+    }
+    async function removeGalleryPhoto(id) {
+        if (!confirm('Remove this photo from the gallery?')) return;
+        try { await Gallery.remove(id); UI.toast('Photo removed.', 'success'); } catch { UI.toast('Could not remove the photo.', 'error'); }
+        await loadGalleryAdmin();
     }
 
     Auth.requireAdmin().then(u => {

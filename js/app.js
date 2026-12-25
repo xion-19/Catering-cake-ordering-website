@@ -89,6 +89,10 @@ const Catalog = {
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const fmt = n => 'TZS ' + Math.round(n).toLocaleString('en-US');
+/* Shown instead of a broken picture whenever a photo is missing or fails to load */
+const PLACEHOLDER_IMG = 'data:image/svg+xml;utf8,' + encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 600 400'><rect width='600' height='400' fill='#fbe8e3'/><g fill='#ecb0a3'><rect x='225' y='195' width='150' height='85' rx='12'/><rect x='258' y='142' width='84' height='58' rx='12'/></g><circle cx='300' cy='124' r='10' fill='#d97757'/><text x='300' y='330' font-family='sans-serif' font-size='22' fill='#b85d3f' text-anchor='middle'>Photo coming soon</text></svg>");
+/* The bakery's own photos, shown in the homepage gallery until some are uploaded in the admin page */
+const GALLERY_FALLBACK = ['IMG_20261224_020604_940.jpg', 'IMG_20261224_020542_832.jpg', 'IMG_20261224_020600_649.jpg', 'IMG_20261224_020545_024.jpg', 'IMG_20261224_020618_860.jpg', 'IMG_20261224_020536_074.jpg'].map(f => 'images/slideshow/' + f);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
 const Store = {
@@ -315,6 +319,43 @@ const Reviews = {
   async remove(id) { const { error } = await sb.from('reviews').delete().eq('id', id); if (error) throw error; }
 };
 
+/* ---------- Photos: shrunk in the browser, stored in Supabase Storage (bucket "site-photos") ---------- */
+const Photos = {
+  bucket: 'site-photos',
+  /* Shrink a phone photo. ratio = crop to width/height (e.g. 3/2 for menu tiles); focus = which part to keep when cropping
+     a tall photo (0 = top, 0.5 = middle, 1 = bottom); max = longest side in pixels. Returns a small JPEG. */
+  async prepare(file, { ratio = null, focus = 0.5, max = 1400 } = {}) {
+    if (!/^image\//.test(file.type)) throw new Error('Please choose a photo (JPG, PNG or WebP).');
+    let img = null;
+    try { img = await createImageBitmap(file, { imageOrientation: 'from-image' }); } catch {}
+    if (!img) img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('Could not read that photo.')); i.src = URL.createObjectURL(file); });
+    const iw = img.width || img.naturalWidth, ih = img.height || img.naturalHeight;
+    let sx = 0, sy = 0, sw = iw, sh = ih;
+    if (ratio) { if (iw / ih > ratio) { sw = ih * ratio; sx = (iw - sw) / 2; } else { sh = iw / ratio; sy = (ih - sh) * focus; } }
+    const scale = Math.min(1, max / Math.max(sw, sh));
+    const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(sw * scale)); c.height = Math.max(1, Math.round(sh * scale));
+    c.getContext('2d').drawImage(img, sx, sy, sw, sh, 0, 0, c.width, c.height);
+    return new Promise((res, rej) => c.toBlob(b => b ? res(b) : rej(new Error('Could not process that photo.')), 'image/jpeg', 0.82));
+  },
+  async upload(blob, folder) {
+    const path = `${folder}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`;
+    const { error } = await sb.storage.from(this.bucket).upload(path, blob, { contentType: 'image/jpeg', cacheControl: '31536000' });
+    if (error) {
+      const m = error.message || '';
+      throw new Error(/row-level|policy|permission|unauthori/i.test(m) ? 'Only a bakery admin can upload photos.'
+        : /bucket|not found/i.test(m) ? 'Photo storage is not set up yet. Run supabase/003_photo_uploads.sql in Supabase first.' : 'Upload failed: ' + m);
+    }
+    return sb.storage.from(this.bucket).getPublicUrl(path).data.publicUrl;
+  }
+};
+
+/* ---------- Homepage gallery ---------- */
+const Gallery = {
+  async list() { if (!sb) return []; const { data, error } = await sb.from('gallery_photos').select('*').order('sort').order('created_at'); return error ? [] : data; },
+  async add(url) { const { error } = await sb.from('gallery_photos').insert({ url }); if (error) throw error; },
+  async remove(id) { const { error } = await sb.from('gallery_photos').delete().eq('id', id); if (error) throw error; }
+};
+
 /* ---------- UI helpers ---------- */
 const UI = {
   toast(msg, type = 'info') {
@@ -346,7 +387,7 @@ const UI = {
     const detail = mode === 'landing' ? '' : `<button onclick="openItemModal(${p.id})" class="text-xs font-semibold text-patisserie-800 hover:text-patisserie-900 underline">View details</button>`;
     return `<article class="reveal bg-white rounded-3xl overflow-hidden shadow-md hover:shadow-xl border border-patisserie-200/80 transition-all flex flex-col group">
       <div class="relative overflow-hidden h-60 bg-slate-100">
-        <img loading="lazy" src="${p.image}" alt="${esc(p.name)}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500">
+        <img loading="lazy" src="${esc(p.image) || PLACEHOLDER_IMG}" alt="${esc(p.name)}" onerror="this.onerror=null;this.src=PLACEHOLDER_IMG" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500">
         <div class="absolute top-4 right-4 bg-white/90 backdrop-blur-md px-3 py-1 rounded-full text-xs font-bold text-patisserie-900 shadow-sm">${fmt(p.price)}</div>
       </div>
       <div class="p-6 flex-1 flex flex-col justify-between gap-4">

@@ -118,7 +118,7 @@
     function totals() { const sub = Cart.subtotal(), fee = Cart.fee(sub, fulfil); return { sub, fee, total: sub + fee }; }
     function renderSummary() {
         document.getElementById('sum-items').innerHTML = Cart.items().map(i => `<div class="flex gap-3">
-            ${i.image ? `<img src="${i.image}" alt="" class="w-14 h-14 rounded-xl object-cover">` : `<span class="w-14 h-14 rounded-xl bg-patisserie-100 text-patisserie-700 grid place-items-center"><i class="fa-solid fa-pen-ruler"></i></span>`}
+            ${i.image ? `<img src="${esc(i.image)}" alt="" onerror="this.onerror=null;this.src=PLACEHOLDER_IMG" class="w-14 h-14 rounded-xl object-cover">` : `<span class="w-14 h-14 rounded-xl bg-patisserie-100 text-patisserie-700 grid place-items-center"><i class="fa-solid fa-pen-ruler"></i></span>`}
             <div class="flex-1 min-w-0"><p class="text-sm font-semibold text-slate-900 leading-snug">${esc(i.name)}</p><p class="text-xs text-slate-500">Qty ${i.qty}</p></div><span class="text-sm font-semibold">${fmt(i.price * i.qty)}</span></div>`).join('');
         const t = totals();
         document.getElementById('sum-sub').textContent = fmt(t.sub);

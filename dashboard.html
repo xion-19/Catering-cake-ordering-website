@@ -186,7 +186,7 @@
     function openItemModal(id) {
         const p = PRODUCTS.find(x => x.id === id); if (!p) return;
         document.getElementById('modal-content').innerHTML = `
-            <div class="relative rounded-2xl overflow-hidden h-64 mb-5"><img src="${p.image}" alt="${esc(p.name)}" class="w-full h-full object-cover">
+            <div class="relative rounded-2xl overflow-hidden h-64 mb-5"><img src="${esc(p.image) || PLACEHOLDER_IMG}" alt="${esc(p.name)}" onerror="this.onerror=null;this.src=PLACEHOLDER_IMG" class="w-full h-full object-cover">
                 <button onclick="closeItemModal()" class="absolute top-3 right-3 bg-white/85 w-9 h-9 rounded-full grid place-items-center hover:bg-white" aria-label="Close"><i class="fa-solid fa-xmark"></i></button></div>
             <div class="flex items-center justify-between"><span class="bg-patisserie-100 text-patisserie-800 text-xs font-semibold px-3 py-1 rounded-full uppercase tracking-wider">${p.category}</span><span class="font-serif text-2xl font-bold text-patisserie-900">${fmt(p.price)}</span></div>
             <h2 class="font-serif text-2xl font-bold text-slate-900 mt-3">${esc(p.name)}</h2>
@@ -216,7 +216,7 @@
         const items = Cart.items(), box = document.getElementById('cart-items');
         box.innerHTML = items.length ? items.map(i => `
             <div class="flex gap-4 pb-4 border-b border-slate-100">
-                ${i.image ? `<img src="${i.image}" alt="" class="w-20 h-20 rounded-xl object-cover">` : `<span class="w-20 h-20 rounded-xl bg-patisserie-100 text-patisserie-700 grid place-items-center text-2xl"><i class="fa-solid fa-pen-ruler"></i></span>`}
+                ${i.image ? `<img src="${esc(i.image)}" alt="" onerror="this.onerror=null;this.src=PLACEHOLDER_IMG" class="w-20 h-20 rounded-xl object-cover">` : `<span class="w-20 h-20 rounded-xl bg-patisserie-100 text-patisserie-700 grid place-items-center text-2xl"><i class="fa-solid fa-pen-ruler"></i></span>`}
                 <div class="flex-1 min-w-0"><p class="font-semibold text-sm text-slate-900">${esc(i.name)}</p><p class="text-xs text-slate-500">${esc(i.note || '')}</p>
                     ${i.description ? `<p class="text-xs text-slate-500 italic mt-1 line-clamp-2">"${esc(i.description)}"</p>` : ''}
                     <div class="flex items-center justify-between mt-2"><div class="flex items-center border border-slate-200 rounded-lg">
