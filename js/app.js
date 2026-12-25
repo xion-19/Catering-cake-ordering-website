@@ -356,6 +356,24 @@ const Gallery = {
   async remove(id) { const { error } = await sb.from('gallery_photos').delete().eq('id', id); if (error) throw error; }
 };
 
+/* Admin shortcut: change a menu item's photo right on its tile. The button is only shown to admins, and the database
+   refuses the change for anyone else, so hiding it is a convenience, not the security. */
+async function adminTilePhoto(id, input) {
+  const f = input.files[0]; if (!f) return;
+  const txt = input.closest('label').querySelector('span'), before = txt.textContent;
+  txt.textContent = 'Uploading...';
+  try {
+    const blob = await Photos.prepare(f, { ratio: 3 / 2, focus: 0.5, max: 1200 });      // same shape as the tile
+    const url = await Photos.upload(blob, 'menu');
+    const { data, error } = await sb.from('products').update({ image: url }).eq('id', id).select('id');
+    if (error || !data || !data.length) throw new Error('The photo uploaded but could not be saved. Are you signed in as an admin?');
+    const p = PRODUCTS.find(x => x.id === id); if (p) p.image = url;
+    const img = input.closest('article').querySelector('img'); if (img) img.src = url;
+    UI.toast('Photo updated. Everyone sees it now.', 'success');
+  } catch (err) { console.error(err); UI.toast(err.message, 'error'); }
+  txt.textContent = before; input.value = '';
+}
+
 /* ---------- UI helpers ---------- */
 const UI = {
   toast(msg, type = 'info') {
@@ -389,6 +407,7 @@ const UI = {
       <div class="relative overflow-hidden h-60 bg-slate-100">
         <img loading="lazy" src="${esc(p.image) || PLACEHOLDER_IMG}" alt="${esc(p.name)}" onerror="this.onerror=null;this.src=PLACEHOLDER_IMG" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500">
         <div class="absolute top-4 right-4 bg-white/90 backdrop-blur-md px-3 py-1 rounded-full text-xs font-bold text-patisserie-900 shadow-sm">${fmt(p.price)}</div>
+        ${(Auth.current() && Auth.current().role === 'admin') ? `<label class="absolute bottom-3 left-3 cursor-pointer bg-white/95 hover:bg-white text-patisserie-900 px-3 py-1.5 rounded-full text-xs font-semibold shadow flex items-center gap-1.5" title="Change this photo (admin only)"><i class="fa-solid fa-camera"></i> <span>Change photo</span><input type="file" accept="image/*" class="hidden" onchange="adminTilePhoto(${p.id}, this)"></label>` : ''}
       </div>
       <div class="p-6 flex-1 flex flex-col justify-between gap-4">
         <div>

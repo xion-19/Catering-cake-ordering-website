@@ -132,7 +132,7 @@
             document.getElementById('product-grid').innerHTML = PRODUCTS.map(p => UI.productCard(p, 'landing')).join('');
             UI.reveal();
         }
-        Catalog.load().then(renderMenuAndPromo);          // prices come from the server; built-in menu is the fallback
+        Promise.all([Catalog.load(), Auth.ready()]).then(renderMenuAndPromo);          // prices come from the server; built-in menu is the fallback
         document.getElementById('steps').innerHTML = [
             ['fa-user-plus', 'Create your account', 'Sign up free and get your own private ordering space.'],
             ['fa-cart-shopping', 'Choose or describe', 'Add favourites to your cart or describe your dream cake in your own words.'],
