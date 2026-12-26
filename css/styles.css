@@ -65,3 +65,11 @@ body.auth-pending main, body.auth-pending #site-footer { visibility: hidden; }
 #slide-dots button:hover { background: rgba(255,255,255,.8); }
 #slide-dots button.active { background: #fff; width: 1.6rem; }
 @media (prefers-reduced-motion: reduce) { #slides .slide { transition: none; transform: none !important; } }
+
+/* Phones */
+@media (max-width: 767px) {
+  input, select, textarea { font-size: 16px !important; } /* stops iPhone zooming into fields */
+  header nav.mobile-open { display: flex; position: absolute; top: 100%; left: 0; right: 0; flex-direction: column; gap: 0; background: #fff; box-shadow: 0 12px 24px rgba(65,30,20,.15); }
+  header nav.mobile-open a:not(.hidden) { padding: 1rem 1.25rem; }
+  #toast-root { left: 1rem; }
+}
