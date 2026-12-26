@@ -65,3 +65,9 @@ body.auth-pending main, body.auth-pending #site-footer { visibility: hidden; }
 #slide-dots button:hover { background: rgba(255,255,255,.8); }
 #slide-dots button.active { background: #fff; width: 1.6rem; }
 @media (prefers-reduced-motion: reduce) { #slides .slide { transition: none; transform: none !important; } }
+
+/* Phones */
+@media (max-width: 767px) {
+  input, select, textarea { font-size: 16px !important; } /* stops iPhone zooming into fields */
+  #toast-root { left: 1rem; }
+}

@@ -13,6 +13,11 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400..900;1,400..900&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="css/styles.css">
+    <link rel="manifest" href="manifest.webmanifest">
+    <meta name="theme-color" content="#411e14">
+    <link rel="apple-touch-icon" href="images/apple-touch-icon.png">
+    <link rel="stylesheet" href="css/mobile.css">
+    <script src="js/mobile.js"></script>
 </head>
 <body class="bg-patisserie-50 text-slate-800 antialiased selection:bg-patisserie-200 selection:text-patisserie-900">
 
@@ -20,9 +25,9 @@
 
     <header class="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-patisserie-200 shadow-sm">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between">
-            <a href="index.html" class="flex items-center gap-3 group">
-                <img src="logo.webp" alt="Tima's BAKES logo" class="w-14 h-14 rounded-full object-cover shadow-inner group-hover:scale-105 transition-transform">
-                <span class="font-serif text-2xl font-bold text-patisserie-900">Tima's BAKES</span>
+            <a href="index.html" class="flex items-center gap-2 sm:gap-3 group">
+                <img src="logo.webp" alt="Tima's BAKES logo" class="w-10 h-10 sm:w-14 sm:h-14 rounded-full object-cover shadow-inner group-hover:scale-105 transition-transform">
+                <span class="font-serif text-lg sm:text-2xl font-bold text-patisserie-900 whitespace-nowrap">Tima's BAKES</span>
             </a>
             <nav class="hidden md:flex items-center gap-8 font-medium text-sm text-slate-700">
                 <a href="#menu" class="hover:text-patisserie-700 transition">Best sellers</a>
@@ -32,7 +37,7 @@
             </nav>
             <div class="flex items-center gap-3">
                 <a data-signin href="auth.html?mode=signin" class="hidden sm:inline text-sm font-semibold text-patisserie-800 hover:text-patisserie-900">Sign in</a>
-                <a data-cta href="auth.html?mode=signup" class="bg-patisserie-800 hover:bg-patisserie-900 text-white px-5 py-2.5 rounded-full text-sm font-semibold shadow-md transition">Get started</a>
+                <a data-cta href="auth.html?mode=signup" class="bg-patisserie-800 hover:bg-patisserie-900 text-white px-3 sm:px-5 py-2.5 rounded-full text-sm whitespace-nowrap font-semibold shadow-md transition">Get started</a>
             </div>
         </div>
     </header>
