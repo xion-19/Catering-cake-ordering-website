@@ -1,0 +1,101 @@
+/* Phone layout only. Everything visible here sits inside the max-width query, so desktop is unaffected. */
+.m-only { display: none; }
+#custom-form > .msteps + * { margin-top: 0; } /* the hidden phone step bar must not add desktop spacing */
+
+@media (max-width: 767.98px) {
+  .m-only { display: block; }
+  /* opacity-only transitions: a transform on body/sections would un-fix the bottom bars */
+  body { animation-name: mFade; }
+  @keyframes mFade { from { opacity: 0; } to { opacity: 1; } }
+  [id^="sec-"] { animation: none !important; }
+  body.has-mnav { padding-bottom: calc(4.5rem + env(safe-area-inset-bottom)); }
+
+  /* bottom navigation */
+  .mnav { position: fixed; z-index: 45; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: repeat(5, 1fr);
+    background: #fff; border-top: 1px solid #f5d3cc; padding-bottom: env(safe-area-inset-bottom); }
+  .mnav a, .mnav button { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+    min-height: 4rem; font-size: 11px; font-weight: 600; color: #64748b; }
+  .mnav i { font-size: 1.1rem; width: 3rem; padding: 4px 0; text-align: center; border-radius: 99px; }
+  .mnav .on { color: #7a3e2c; } .mnav .on i { background: #fbe8e3; }
+  .mnav b { position: absolute; top: 6px; left: 55%; min-width: 17px; border-radius: 99px; background: #944b34; color: #fff; font-size: 10px; }
+  .mnav b:empty { display: none; }
+  #tabs[class*="overflow"] { display: none; }  /* dashboard tabs: replaced by the bottom bar */
+  .micon { width: 2.75rem; height: 2.75rem; display: grid; place-items: center; border-radius: 99px; color: #411e14; font-size: 1.1rem; }
+
+  /* search and category shortcuts */
+  .msearch { margin: 0 0 .9rem; }
+  .mchips { display: flex; gap: .5rem; overflow-x: auto; padding-bottom: .9rem; }
+  .mchips button { flex: none; min-height: 2.75rem; padding: 0 1.1rem; border-radius: 99px; border: 1px solid #f5d3cc; background: #fff; font-size: .8rem; font-weight: 600; }
+  .mchips button.on { background: #944b34; border-color: #944b34; color: #fff; }
+  #product-grid article[hidden], .mempty[hidden] { display: none !important; }
+  .mempty { text-align: center; color: #64748b; padding: 2rem 0; }
+  #sec-menu > div:first-child { padding: 1.1rem 1.25rem; margin-bottom: 1rem; }
+  #sec-menu > div:first-child p, #sec-menu > div:first-child a { display: none; }
+  #filters { flex-wrap: nowrap !important; overflow-x: auto; margin-bottom: 1rem !important; }
+  #filters button { flex: none; min-height: 2.75rem; }
+
+  /* two-column catalogue */
+  #product-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: .75rem !important; }
+  #product-grid article { border-radius: 1rem !important; box-shadow: none !important; cursor: pointer; }
+  #product-grid article > div:first-child { height: auto !important; aspect-ratio: 1; }
+  #product-grid article > div:first-child > div { top: auto !important; bottom: .4rem; left: .4rem; right: auto !important; padding: .2rem .55rem !important; font-size: 11px !important; }
+  #product-grid article label { bottom: auto !important; top: .4rem; left: .4rem !important; }
+  #product-grid article label span { display: none; }
+  #product-grid article > div:last-child { padding: .65rem !important; gap: .5rem !important; }
+  #product-grid article > div:last-child > div:first-child > div, #product-grid article p { display: none; }
+  #product-grid h3 { font-size: .9rem !important; line-height: 1.25 !important; }
+  #product-grid article > div:last-child > div:last-child { border: 0; padding: 0; }
+  #product-grid article > div:last-child > div:last-child > button.underline, #product-grid article > div:last-child > div:last-child > span { display: none; }
+  #product-grid article > div:last-child > div:last-child > :last-child { width: 100%; justify-content: center; min-height: 2.75rem; }
+
+  /* home: editorial hero, compact sections */
+  .mhome .mhero { padding: 0 0 1.75rem !important; }
+  .mhome .mhero > div:last-child { gap: 1.25rem !important; padding: 0 !important; }
+  .mhome .mhero > div:last-child > div:last-child { order: -1; }
+  .mhome .mhero > div:last-child > div:last-child > div:not(:nth-child(2)) { display: none; }
+  .mhome .mhero > div:last-child > div:last-child > div:nth-child(2) { border-radius: 0 0 1.75rem 1.75rem; box-shadow: none; }
+  .mhome .mhero img { height: 17rem !important; }
+  .mhome .mhero > div:last-child > div:first-child { padding: 0 1.25rem; }
+  .mhome .mhero > div:last-child > div:first-child > * + * { margin-top: .9rem !important; }
+  .mhome .mhero > div:last-child > div:first-child > span, .mhome .mhero .grid-cols-3, .mhome .mhero p.text-lg { display: none; }
+  .mhome .mhero h1 { font-size: 1.85rem !important; }
+  .mhome .mhero a[data-cta] { width: 100%; justify-content: center; }
+  .mhome .mhero a[href="#menu"] { display: none; }
+  .mhome #menu, .mhome #how, .mhome #gallery, .mhome #reviews { padding-top: 2rem; padding-bottom: 2rem; scroll-margin-top: 4rem; }
+  .mhome #menu > div:first-child { text-align: left; margin-bottom: 1rem; }
+  .mhome #menu > div:first-child p { display: none; }
+  .mhome h2 { font-size: 1.5rem !important; }
+  .mhome header > div { height: 4rem !important; }
+  .mhome header [data-cta], .mhome header [data-signin] { display: none !important; }
+  #site-footer footer { padding: 2rem 0; }
+
+  /* product page (the existing item dialog, full screen) */
+  #item-modal { padding: 0 !important; }
+  #modal-content, .mdetail > div { max-width: none !important; width: 100%; height: 100%; max-height: 100% !important; overflow-y: auto; border-radius: 0 !important; background: #fff; padding: 0 1.25rem 6rem !important; }
+  #modal-content > div:first-child, .mdetail img { height: auto !important; aspect-ratio: 1; margin: 0 -1.25rem 1.25rem !important; border-radius: 0 !important; width: calc(100% + 2.5rem); max-width: none; object-fit: cover; }
+  #modal-content > div:last-child, .mdetail .mbar { position: fixed; left: 0; right: 0; bottom: 0; background: #fff; padding: .75rem 1.25rem calc(.75rem + env(safe-area-inset-bottom)) !important; border-top: 1px solid #f5d3cc; }
+  #modal-content > div:last-child button, .mbar a { width: 100%; min-height: 3.25rem; }
+  .mdetail { position: fixed; inset: 0; z-index: 60; }
+  .mbar a { display: grid; place-items: center; border-radius: .9rem; background: #944b34; color: #fff; font-weight: 600; }
+
+  /* account sheet */
+  .msheet { position: fixed; inset: 0; z-index: 55; background: rgba(65,30,20,.5); display: flex; align-items: flex-end; }
+  .msheet > div { width: 100%; background: #fff; border-radius: 1.5rem 1.5rem 0 0; padding: 1.25rem 1.25rem calc(1.25rem + env(safe-area-inset-bottom)); }
+  .msheet a, .msheet button { display: flex; gap: .8rem; align-items: center; width: 100%; min-height: 3.25rem; font-weight: 600; border-top: 1px solid #fbe8e3; }
+
+  /* custom order in two steps */
+  .msteps { display: grid; grid-template-columns: 1fr 1fr; gap: .4rem; font-size: .75rem; font-weight: 600; color: #94a3b8; }
+  .msteps span { border-top: 3px solid #f5d3cc; padding-top: .35rem; }
+  #custom-form[data-step="1"] .msteps span:first-child, #custom-form[data-step="2"] .msteps span { border-color: #944b34; color: #7a3e2c; }
+  #custom-form[data-step="1"] > .s2, #custom-form[data-step="2"] > .s1 { display: none !important; }
+  button.mbtn { width: 100%; min-height: 3.25rem; border-radius: .9rem; font-weight: 600; background: #944b34; color: #fff; }
+  button.mback { background: none; color: #7a3e2c; }
+
+  /* orders, checkout, cart, sign in */
+  #orders-list article { border-radius: 1.1rem; }
+  #cart-drawer button.w-8 { width: 2.75rem; height: 2.75rem; }
+  #checkout-form section, #checkout-form aside > div { border-radius: 1.1rem; padding: 1.25rem !important; }
+  #checkout-form { padding-bottom: 5rem; }
+  #pay-btn { position: fixed; z-index: 40; left: .75rem; right: .75rem; width: auto; bottom: calc(.75rem + env(safe-area-inset-bottom)); flex-wrap: wrap; row-gap: 0; min-height: 3.75rem; }
+  #pay-btn::after { content: attr(data-total); flex-basis: 100%; font-size: .8rem; opacity: .85; }
+}
