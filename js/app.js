@@ -20,7 +20,7 @@ const CONFIG = {
   whatsapp: '255696700272',                 // digits only, with country code (no +)
   phone: '+255 696 700 272',
   email: 'frayaan2019@gmail.com',
-  address: 'Your bakery street address, City',
+  address: 'Kariakoo, Dar es salaam',
   hours: ['Monday - Saturday: 7:00 AM - 7:00 PM', 'Sunday: 8:00 AM - 4:00 PM'],
   deliveryFee: 35000,                       // TZS (the live value comes from the server's settings table)
   freeDeliveryOver: 400000,                 // TZS

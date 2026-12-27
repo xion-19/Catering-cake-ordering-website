@@ -141,10 +141,10 @@
         document.getElementById('steps').innerHTML = [
             ['fa-user-plus', 'Create your account', 'Sign up free and get your own private ordering space.'],
             ['fa-cart-shopping', 'Choose or describe', 'Add favourites to your cart or describe your dream cake in your own words.'],
-            ['fa-credit-card', 'Pay your way', 'Card, mobile money, bank transfer, or pay on delivery or pickup.'],
+            ['fa-whatsapp', 'Pay on WhatsApp', 'Place your order, then arrange payment with the bakery on WhatsApp.'],
             ['fa-location-dot', 'Track to your door', 'Watch your order go from the oven to your doorstep, step by step.']
         ].map(([ic, t, d], i) => `<div class="reveal bg-white rounded-3xl p-7 shadow-sm border border-patisserie-200 text-center" style="transition-delay:${i * 90}ms">
-            <span class="w-14 h-14 mx-auto rounded-2xl bg-patisserie-100 text-patisserie-800 grid place-items-center text-xl mb-4"><i class="fa-solid ${ic}"></i></span>
+            <span class="w-14 h-14 mx-auto rounded-2xl bg-patisserie-100 text-patisserie-800 grid place-items-center text-xl mb-4"><i class="${ic === 'fa-whatsapp' ? 'fa-brands' : 'fa-solid'} ${ic}"></i></span>
             <p class="text-xs font-bold text-patisserie-600 mb-1">STEP ${i + 1}</p><h3 class="font-serif text-lg font-bold text-slate-900">${t}</h3><p class="text-sm text-slate-600 mt-2">${d}</p></div>`).join('');
         function renderGallery(urls) {
             document.getElementById('gallery-grid').innerHTML = urls.map((u, i) => `<div class="reveal overflow-hidden rounded-3xl ${i === 0 ? 'row-span-2' : ''} group"><img loading="lazy" src="${esc(u)}" alt="Tima's BAKES creation ${i + 1}" onerror="this.closest('div').style.display='none'" class="w-full h-full min-h-[10rem] object-cover group-hover:scale-110 transition-transform duration-700"></div>`).join('');
